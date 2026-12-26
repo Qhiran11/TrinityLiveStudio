@@ -1,0 +1,39 @@
+[package]
+name = "iot-security"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Kriptografi X.509 RSA-4096 + SHA-256, Windows PE Authenticode verifier, dan Zero-Touch Signed Connector Updater (ADR-003)"
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "trinity-sign-tool"
+path = "src/bin/trinity_sign_tool.rs"
+
+[dependencies]
+base64.workspace = true
+chrono.workspace = true
+directories.workspace = true
+hex.workspace = true
+iot-tiktok = { path = "../iot-tiktok" }
+reqwest.workspace = true
+rsa.workspace = true
+semver.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha1.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+x509-parser.workspace = true
+
+[dev-dependencies]
+image.workspace = true
+rand = "0.8"
+tempfile.workspace = true
+wiremock.workspace = true

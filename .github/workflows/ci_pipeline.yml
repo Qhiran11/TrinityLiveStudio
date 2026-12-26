@@ -1,0 +1,169 @@
+name: CI, Test, Build & Release - Trinity Live Studio (Rust)
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - "v*.*.*"
+  pull_request:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check-and-test:
+    name: Quality Gate (${{ matrix.os }} · Rust stable)
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+
+    steps:
+      - name: 1. Checkout repository
+        uses: actions/checkout@v4
+
+      - name: 2. Install Rust toolchain (rustfmt + clippy)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: 3. Restore Cargo build cache
+        uses: Swatinem/rust-cache@v2
+
+      - name: 4. Install Linux GUI/serial build headers (Ubuntu only)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libudev-dev pkg-config libgtk-3-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libssl-dev
+
+      - name: 5. Verify formatting (rustfmt)
+        run: cargo fmt --all -- --check
+
+      - name: 6. Run strict Clippy linting (-D warnings)
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: 7. Run full automated workspace test suite
+        run: cargo test --workspace
+
+      - name: 8. Verify branding assets, firmware v3.0 & private key safety
+        shell: bash
+        run: |
+          test -f assets/logo.png
+          test -f assets/logo.svg
+          test -f assets/app-icon.ico
+          test -f assets/splash.gif
+          test -f certs/qhiran_codesign.cer
+          test -f config/protocol_config.json
+          test -f firmware/ArduinoTiktokLive/ArduinoTiktokLive.ino
+          test -f firmware/ArduinoTiktokLive/RelayManager.ino
+          if ls certs/*.pfx 1> /dev/null 2>&1; then
+            echo "FATAL: Private key .pfx terdeteksi di repositori!"
+            exit 1
+          fi
+          echo "Seluruh aset, firmware v3.0, sertifikat publik, dan proteksi .pfx valid."
+
+  build-windows:
+    name: Build & Package Windows Release (.exe)
+    needs: check-and-test
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+
+    steps:
+      - name: 1. Checkout repository
+        uses: actions/checkout@v4
+
+      - name: 2. Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: 3. Restore Cargo build cache
+        uses: Swatinem/rust-cache@v2
+
+      - name: 4. Build, verify & package Windows Release bundle
+        shell: pwsh
+        env:
+          CODESIGN_PFX_BASE64: ${{ secrets.CODESIGN_PFX_BASE64 }}
+          CODESIGN_PFX_PASSWORD: ${{ secrets.CODESIGN_PFX_PASSWORD }}
+        run: |
+          try {
+              if ($env:CODESIGN_PFX_BASE64 -and $env:CODESIGN_PFX_PASSWORD) {
+                  New-Item -ItemType Directory -Path "certs" -Force | Out-Null
+                  [System.IO.File]::WriteAllBytes("certs/ci_codesign.pfx", [System.Convert]::FromBase64String($env:CODESIGN_PFX_BASE64))
+                  ./scripts/build_desktop.ps1 -SkipTests -PfxPath "certs/ci_codesign.pfx" -SignPassword $env:CODESIGN_PFX_PASSWORD
+              } else {
+                  Write-Host "[INFO] CODESIGN_PFX_BASE64 secret belum diatur - membangun paket rilis tanpa Authenticode CI signing."
+                  ./scripts/build_desktop.ps1 -SkipTests -SkipSign
+              }
+          } finally {
+              Remove-Item "certs/ci_codesign.pfx" -Force -ErrorAction SilentlyContinue
+          }
+
+      - name: 5. Validate Windows PE VersionInfo & binary integrity
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path "dist" -Recurse -Filter "Trinity Live Studio.exe" | Select-Object -First 1
+          if (-not $exe) { throw "Trinity Live Studio.exe tidak ditemukan di dist/" }
+          if ($exe.Length -lt 2097152) { throw "Ukuran executable mencurigakan ($($exe.Length) byte)" }
+          if ($exe.VersionInfo.CompanyName -ne "QHIRAN Studio") {
+              throw "PE CompanyName tidak sesuai: $($exe.VersionInfo.CompanyName)"
+          }
+          Write-Host "PE Metadata terverifikasi: $($exe.VersionInfo.ProductName) v$($exe.VersionInfo.ProductVersion) by $($exe.VersionInfo.CompanyName)"
+
+      - name: 6. Upload Windows Release Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Trinity-Live-Studio-Windows
+          path: |
+            dist/*.zip
+            dist/**/Trinity Live Studio.exe
+            dist/**/trinity-tiktok-connector.exe
+            dist/**/SHA256SUMS.txt
+            dist/**/Trinity_Live_Studio_User_Guide.docx
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    name: Publish GitHub Release
+    needs: build-windows
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 1. Download built Windows artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: Trinity-Live-Studio-Windows
+          path: release-assets
+
+      - name: 2. Flatten release files
+        run: |
+          mkdir -p publish
+          find release-assets -type f \( -name "*.zip" -o -name "*.exe" -o -name "SHA256SUMS.txt" -o -name "*.docx" \) -exec cp {} publish/ \;
+          ls -lh publish/
+
+      - name: 3. Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: publish/*
+          generate_release_notes: true
+          name: Trinity Live Studio (${{ github.ref_name }}) — Engineered by QHIRAN
+          body: |
+            ## Trinity Live Studio (${{ github.ref_name }}) — Rust Edition
+            *Custom Branded Edition for **Trinity Entertainment Agency** · Engineered by **Muh. Qhiran. N (QHIRAN Studio)***
+
+            ### Sorotan Rilis v3.0 (100% Pure Rust)
+            - **100% Native Pure Rust (Nol Python):** Startup cepat, RAM ringan, dan proteksi zero-panic (`unsafe_code = "forbid"`).
+            - **Smart Hybrid FreeRTOS Dual-Core ESP32:** Mode default **USB Wired Direct (`WiFi OFF`)** bebas putus-sambung, lengkap dengan mode **Wi-Fi Wireless** dan **Hybrid Auto-Failover** otomatis < 1 ms.
+            - **Zero-Touch Signed Connector Updater:** Pembaruan konektor TikTok LIVE 1-klik langsung dari menu Pengaturan tanpa install ulang aplikasi, dilindungi **SHA-256 + RSA-4096** dan rollback otomatis.
+            - **Buku Panduan Resmi Klien:** `Trinity_Live_Studio_User_Guide.docx` tersedia langsung di lampiran rilis ini.
+
+            Commit build: `${{ github.sha }}`

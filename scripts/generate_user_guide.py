@@ -1,0 +1,1285 @@
+"""
+Generator Panduan Pengguna Resmi (Client-Facing User Guide Book .docx)
+untuk Trinity Live Studio — Edisi Trinity Entertainment Agency.
+
+CATATAN PENTING PEMELIHARAAN:
+- Dokumen ini ditujukan 100% untuk KLIEN & OPERATOR STUDIO.
+- DILARANG mencantumkan kode program, nama bahasa pemrograman, framework,
+  arsitektur internal, perintah protokol mentah, atau kredensial sensitif.
+- Perbarui dokumen ini setiap kali fitur atau antarmuka aplikasi bertambah
+  di fase pengembangan berikutnya, lalu jalankan ulang skrip ini.
+"""
+
+from pathlib import Path
+from docx import Document
+from docx.enum.table import WD_TABLE_ALIGNMENT, WD_ALIGN_VERTICAL as CELL_VALIGN
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.oxml import OxmlElement, parse_xml
+from docx.oxml.ns import nsdecls, qn
+from docx.shared import Inches, Pt, RGBColor
+
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+LOGO_PATH = ROOT_DIR / "assets" / "logo.png"
+OUTPUT_PATH = ROOT_DIR / "docs" / "client" / "Trinity_Live_Studio_User_Guide.docx"
+
+# Palet Warna Profesional (Obsidian Studio Print & Digital Edition)
+HEX_OBSIDIAN = "0F172A"
+HEX_SLATE_DARK = "1E293B"
+HEX_SLATE_MUTED = "64748B"
+HEX_CYAN = "009E9A"
+HEX_CYAN_LIGHT = "ECFEFF"
+HEX_CYAN_BORDER = "06B6D4"
+HEX_MAGENTA = "E11D48"
+HEX_ROSE_LIGHT = "FFF1F2"
+HEX_AMBER = "B45309"
+HEX_AMBER_LIGHT = "FFFBEB"
+HEX_ROW_ALT = "F8FAFC"
+HEX_BORDER_SOFT = "CBD5E1"
+HEX_CARD_BG = "F1F5F9"
+
+RGB_OBSIDIAN = RGBColor(0x0F, 0x17, 0x2A)
+RGB_BODY = RGBColor(0x1E, 0x29, 0x3B)
+RGB_MUTED = RGBColor(0x64, 0x74, 0x8B)
+RGB_CYAN = RGBColor(0x00, 0x8E, 0x8A)
+RGB_MAGENTA = RGBColor(0xE1, 0x1D, 0x48)
+RGB_AMBER = RGBColor(0xB4, 0x53, 0x09)
+RGB_WHITE = RGBColor(0xFF, 0xFF, 0xFF)
+
+FONT_PRIMARY = "Segoe UI"
+
+
+def set_cell_shading(cell, fill_hex: str):
+    shading = parse_xml(f'<w:shd {nsdecls("w")} w:fill="{fill_hex}"/>')
+    cell._tc.get_or_add_tcPr().append(shading)
+
+
+def set_cell_margins(cell, top=100, bottom=100, left=140, right=140):
+    tc_pr = cell._tc.get_or_add_tcPr()
+    tc_mar = OxmlElement("w:tcMar")
+    for side, val in (("top", top), ("bottom", bottom), ("left", left), ("right", right)):
+        node = OxmlElement(f"w:{side}")
+        node.set(qn("w:w"), str(val))
+        node.set(qn("w:type"), "dxa")
+        tc_mar.append(node)
+    tc_pr.append(tc_mar)
+
+
+def set_cell_borders(cell, top=None, bottom=None, left=None, right=None):
+    tc_pr = cell._tc.get_or_add_tcPr()
+    tc_borders = OxmlElement("w:tcBorders")
+    for side, spec in (("top", top), ("bottom", bottom), ("left", left), ("right", right)):
+        el = OxmlElement(f"w:{side}")
+        if spec is None:
+            el.set(qn("w:val"), "none")
+        else:
+            val, sz, color = spec
+            el.set(qn("w:val"), val)
+            el.set(qn("w:sz"), str(sz))
+            el.set(qn("w:space"), "0")
+            el.set(qn("w:color"), color)
+        tc_borders.append(el)
+    tc_pr.append(tc_borders)
+
+
+def set_table_borders(table, color=HEX_BORDER_SOFT, sz=4):
+    tbl_pr = table._tbl.tblPr
+    borders = parse_xml(
+        f'<w:tblBorders {nsdecls("w")}>'
+        f'<w:top w:val="single" w:sz="{sz}" w:space="0" w:color="{color}"/>'
+        f'<w:bottom w:val="single" w:sz="{sz}" w:space="0" w:color="{color}"/>'
+        f'<w:insideH w:val="single" w:sz="{sz}" w:space="0" w:color="{color}"/>'
+        f'<w:left w:val="none"/>'
+        f'<w:right w:val="none"/>'
+        f'<w:insideV w:val="none"/>'
+        f"</w:tblBorders>"
+    )
+    tbl_pr.append(borders)
+
+
+def set_paragraph_bottom_border(paragraph, color=HEX_CYAN, sz=12):
+    p_pr = paragraph._p.get_or_add_pPr()
+    p_bdr = parse_xml(
+        f'<w:pBdr {nsdecls("w")}>'
+        f'<w:bottom w:val="single" w:sz="{sz}" w:space="4" w:color="{color}"/>'
+        f"</w:pBdr>"
+    )
+    p_pr.append(p_bdr)
+
+
+def add_page_number_field(run):
+    fld_begin = parse_xml(f'<w:fldChar {nsdecls("w")} w:fldCharType="begin"/>')
+    instr = parse_xml(f'<w:instrText {nsdecls("w")} xml:space="preserve"> PAGE </w:instrText>')
+    fld_sep = parse_xml(f'<w:fldChar {nsdecls("w")} w:fldCharType="separate"/>')
+    fld_end = parse_xml(f'<w:fldChar {nsdecls("w")} w:fldCharType="end"/>')
+    run._r.append(fld_begin)
+    run._r.append(instr)
+    run._r.append(fld_sep)
+    run._r.append(fld_end)
+
+
+def configure_styles(doc: Document):
+    normal = doc.styles["Normal"]
+    normal.font.name = FONT_PRIMARY
+    normal.font.size = Pt(10)
+    normal.font.color.rgb = RGB_BODY
+    normal.paragraph_format.space_after = Pt(6)
+    normal.paragraph_format.line_spacing = 1.18
+
+
+def add_chapter_heading(doc: Document, chapter_num: str, title: str, page_break=True):
+    eyebrow = doc.add_paragraph()
+    eyebrow.paragraph_format.page_break_before = page_break
+    eyebrow.paragraph_format.space_before = Pt(2)
+    eyebrow.paragraph_format.space_after = Pt(2)
+    eyebrow.paragraph_format.keep_with_next = True
+    r_eye = eyebrow.add_run(f"BAB {chapter_num}")
+    r_eye.font.name = FONT_PRIMARY
+    r_eye.font.size = Pt(9)
+    r_eye.font.bold = True
+    r_eye.font.color.rgb = RGB_CYAN
+
+    h = doc.add_paragraph()
+    h.paragraph_format.space_before = Pt(0)
+    h.paragraph_format.space_after = Pt(8)
+    h.paragraph_format.keep_with_next = True
+    r_title = h.add_run(title)
+    r_title.font.name = FONT_PRIMARY
+    r_title.font.size = Pt(16.5)
+    r_title.font.bold = True
+    r_title.font.color.rgb = RGB_OBSIDIAN
+    set_paragraph_bottom_border(h, color=HEX_CYAN, sz=10)
+
+
+def add_section_heading(doc: Document, title: str, page_break=False):
+    p = doc.add_paragraph()
+    p.paragraph_format.page_break_before = page_break
+    p.paragraph_format.space_before = Pt(10)
+    p.paragraph_format.space_after = Pt(4)
+    p.paragraph_format.keep_with_next = True
+    r = p.add_run(title)
+    r.font.name = FONT_PRIMARY
+    r.font.size = Pt(11.5)
+    r.font.bold = True
+    r.font.color.rgb = RGB_OBSIDIAN
+    return p
+
+
+def add_body(doc: Document, text: str, bold_prefix: str = None, space_after: float = 6):
+    p = doc.add_paragraph()
+    p.paragraph_format.space_after = Pt(space_after)
+    p.paragraph_format.line_spacing = 1.18
+    if bold_prefix:
+        rb = p.add_run(bold_prefix)
+        rb.font.name = FONT_PRIMARY
+        rb.font.size = Pt(10)
+        rb.font.bold = True
+        rb.font.color.rgb = RGB_OBSIDIAN
+    r = p.add_run(text)
+    r.font.name = FONT_PRIMARY
+    r.font.size = Pt(10)
+    r.font.color.rgb = RGB_BODY
+    return p
+
+
+def add_bullet(doc: Document, bold_lead: str, text: str):
+    p = doc.add_paragraph()
+    p.paragraph_format.left_indent = Inches(0.28)
+    p.paragraph_format.first_line_indent = Inches(-0.16)
+    p.paragraph_format.space_after = Pt(3)
+    p.paragraph_format.line_spacing = 1.15
+
+    dot = p.add_run("▪  ")
+    dot.font.name = FONT_PRIMARY
+    dot.font.size = Pt(9)
+    dot.font.color.rgb = RGB_CYAN
+
+    if bold_lead:
+        rb = p.add_run(bold_lead)
+        rb.font.name = FONT_PRIMARY
+        rb.font.size = Pt(10)
+        rb.font.bold = True
+        rb.font.color.rgb = RGB_OBSIDIAN
+
+    r = p.add_run(text)
+    r.font.name = FONT_PRIMARY
+    r.font.size = Pt(10)
+    r.font.color.rgb = RGB_BODY
+    return p
+
+
+def add_step(doc: Document, number: int, lead: str, text: str):
+    p = doc.add_paragraph()
+    p.paragraph_format.left_indent = Inches(0.32)
+    p.paragraph_format.first_line_indent = Inches(-0.24)
+    p.paragraph_format.space_after = Pt(4)
+    p.paragraph_format.line_spacing = 1.16
+
+    num = p.add_run(f"{number}.  ")
+    num.font.name = FONT_PRIMARY
+    num.font.size = Pt(10)
+    num.font.bold = True
+    num.font.color.rgb = RGB_CYAN
+
+    if lead:
+        rb = p.add_run(lead)
+        rb.font.name = FONT_PRIMARY
+        rb.font.size = Pt(10)
+        rb.font.bold = True
+        rb.font.color.rgb = RGB_OBSIDIAN
+
+    r = p.add_run(text)
+    r.font.name = FONT_PRIMARY
+    r.font.size = Pt(10)
+    r.font.color.rgb = RGB_BODY
+    return p
+
+
+def add_callout(doc: Document, title: str, body: str, kind: str = "tip", add_spacer: bool = True):
+    palette = {
+        "tip": (HEX_CYAN_LIGHT, HEX_CYAN_BORDER, RGB_CYAN),
+        "warn": (HEX_ROSE_LIGHT, HEX_MAGENTA, RGB_MAGENTA),
+        "note": (HEX_AMBER_LIGHT, "D97706", RGB_AMBER),
+    }
+    fill_hex, border_hex, title_rgb = palette.get(kind, palette["tip"])
+
+    tbl = doc.add_table(rows=1, cols=1)
+    tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+    tbl.autofit = False
+    cell = tbl.cell(0, 0)
+    cell.width = Inches(6.5)
+    set_cell_shading(cell, fill_hex)
+    set_cell_margins(cell, top=90, bottom=90, left=160, right=150)
+    set_cell_borders(
+        cell,
+        top=("single", 4, border_hex),
+        bottom=("single", 4, border_hex),
+        left=("single", 24, border_hex),
+        right=("single", 4, border_hex),
+    )
+
+    p = cell.paragraphs[0]
+    p.paragraph_format.space_before = Pt(0)
+    p.paragraph_format.space_after = Pt(2)
+    rt = p.add_run(title)
+    rt.font.name = FONT_PRIMARY
+    rt.font.size = Pt(9.5)
+    rt.font.bold = True
+    rt.font.color.rgb = title_rgb
+
+    p2 = cell.add_paragraph()
+    p2.paragraph_format.space_before = Pt(0)
+    p2.paragraph_format.space_after = Pt(0)
+    p2.paragraph_format.line_spacing = 1.14
+    rb = p2.add_run(body)
+    rb.font.name = FONT_PRIMARY
+    rb.font.size = Pt(9.2)
+    rb.font.color.rgb = RGB_BODY
+
+    if add_spacer:
+        spacer = doc.add_paragraph()
+        spacer.paragraph_format.space_before = Pt(0)
+        spacer.paragraph_format.space_after = Pt(2)
+
+
+def add_styled_table(
+    doc: Document,
+    headers: list[str],
+    rows: list[list[str]],
+    col_widths: list[float],
+    add_spacer: bool = True,
+):
+    tbl = doc.add_table(rows=1 + len(rows), cols=len(headers))
+    tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+    tbl.autofit = False
+    set_table_borders(tbl)
+
+    # Header row
+    hdr_row = tbl.rows[0]
+    tr_pr = hdr_row._tr.get_or_add_trPr()
+    tr_pr.append(parse_xml(f'<w:tblHeader {nsdecls("w")}/>'))
+    tr_pr.append(parse_xml(f'<w:cantSplit {nsdecls("w")}/>'))
+
+    for idx, text in enumerate(headers):
+        cell = hdr_row.cells[idx]
+        cell.width = Inches(col_widths[idx])
+        cell.vertical_alignment = CELL_VALIGN.CENTER
+        set_cell_shading(cell, HEX_OBSIDIAN)
+        set_cell_margins(cell, top=80, bottom=80, left=105, right=105)
+        p = cell.paragraphs[0]
+        p.paragraph_format.space_before = Pt(0)
+        p.paragraph_format.space_after = Pt(0)
+        r = p.add_run(text)
+        r.font.name = FONT_PRIMARY
+        r.font.size = Pt(9)
+        r.font.bold = True
+        r.font.color.rgb = RGB_WHITE
+
+    for row_idx, values in enumerate(rows):
+        row = tbl.rows[row_idx + 1]
+        row._tr.get_or_add_trPr().append(parse_xml(f'<w:cantSplit {nsdecls("w")}/>'))
+        fill = HEX_ROW_ALT if row_idx % 2 == 1 else "FFFFFF"
+        for col_idx, val in enumerate(values):
+            cell = row.cells[col_idx]
+            cell.width = Inches(col_widths[col_idx])
+            cell.vertical_alignment = CELL_VALIGN.TOP
+            set_cell_shading(cell, fill)
+            set_cell_margins(cell, top=64, bottom=64, left=105, right=105)
+            p = cell.paragraphs[0]
+            p.paragraph_format.space_before = Pt(0)
+            p.paragraph_format.space_after = Pt(0)
+            p.paragraph_format.line_spacing = 1.13
+            r = p.add_run(val)
+            r.font.name = FONT_PRIMARY
+            r.font.size = Pt(8.8)
+            if col_idx == 0:
+                r.font.bold = True
+                r.font.color.rgb = RGB_OBSIDIAN
+            else:
+                r.font.color.rgb = RGB_BODY
+
+    if add_spacer:
+        spacer = doc.add_paragraph()
+        spacer.paragraph_format.space_before = Pt(0)
+        spacer.paragraph_format.space_after = Pt(2)
+
+
+def build_cover_page(doc: Document):
+    # Banner gelap di atas halaman sampul
+    banner = doc.add_table(rows=1, cols=1)
+    banner.alignment = WD_TABLE_ALIGNMENT.CENTER
+    banner.autofit = False
+    bcell = banner.cell(0, 0)
+    bcell.width = Inches(6.5)
+    set_cell_shading(bcell, HEX_OBSIDIAN)
+    set_cell_margins(bcell, top=140, bottom=140, left=180, right=180)
+    set_cell_borders(bcell, bottom=("single", 24, HEX_CYAN))
+    bp = bcell.paragraphs[0]
+    bp.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    bp.paragraph_format.space_after = Pt(0)
+    br = bp.add_run("TRINITY ENTERTAINMENT AGENCY  ·  LIVE INTERACTIVE STUDIO")
+    br.font.name = FONT_PRIMARY
+    br.font.size = Pt(9.5)
+    br.font.bold = True
+    br.font.color.rgb = RGB_WHITE
+
+    # Spasi sebelum logo
+    sp1 = doc.add_paragraph()
+    sp1.paragraph_format.space_before = Pt(36)
+    sp1.paragraph_format.space_after = Pt(10)
+    sp1.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    if LOGO_PATH.exists():
+        sp1.add_run().add_picture(str(LOGO_PATH), width=Inches(1.65))
+
+    eyebrow = doc.add_paragraph()
+    eyebrow.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    eyebrow.paragraph_format.space_before = Pt(8)
+    eyebrow.paragraph_format.space_after = Pt(4)
+    re = eyebrow.add_run("PANDUAN PENGGUNA RESMI  ·  OFFICIAL USER GUIDE")
+    re.font.name = FONT_PRIMARY
+    re.font.size = Pt(10)
+    re.font.bold = True
+    re.font.color.rgb = RGB_CYAN
+
+    title = doc.add_paragraph()
+    title.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    title.paragraph_format.space_before = Pt(2)
+    title.paragraph_format.space_after = Pt(6)
+    rt = title.add_run("TRINITY LIVE STUDIO")
+    rt.font.name = FONT_PRIMARY
+    rt.font.size = Pt(28)
+    rt.font.bold = True
+    rt.font.color.rgb = RGB_OBSIDIAN
+
+    sub = doc.add_paragraph()
+    sub.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    sub.paragraph_format.space_before = Pt(0)
+    sub.paragraph_format.space_after = Pt(28)
+    rs = sub.add_run(
+        "Buku Panduan Operasional Aplikasi Kontrol Perangkat Interaktif\n"
+        "untuk Produksi Siaran Langsung TikTok LIVE"
+    )
+    rs.font.name = FONT_PRIMARY
+    rs.font.size = Pt(12)
+    rs.font.color.rgb = RGB_MUTED
+
+    # Kartu Metadata Edisi Klien
+    meta_tbl = doc.add_table(rows=4, cols=2)
+    meta_tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+    meta_tbl.autofit = False
+    set_table_borders(meta_tbl, color=HEX_BORDER_SOFT, sz=4)
+    meta_rows = [
+        ("Edisi Klien", "Trinity Entertainment Agency"),
+        ("Versi Aplikasi", "Trinity Live Studio v3.0.0 (Rilis Resmi)"),
+        ("Versi Panduan", "Edisi 2.0 — Rilis Final Studio"),
+        ("Target Pembaca", "Operator Studio, Host / Crew LIVE, dan Teknisi Perangkat Rig"),
+    ]
+    for i, (k, v) in enumerate(meta_rows):
+        c0 = meta_tbl.rows[i].cells[0]
+        c1 = meta_tbl.rows[i].cells[1]
+        c0.width = Inches(2.1)
+        c1.width = Inches(4.4)
+        set_cell_shading(c0, HEX_CARD_BG)
+        set_cell_shading(c1, "FFFFFF")
+        set_cell_margins(c0, top=95, bottom=95, left=140, right=120)
+        set_cell_margins(c1, top=95, bottom=95, left=140, right=120)
+        p0 = c0.paragraphs[0]
+        p0.paragraph_format.space_after = Pt(0)
+        r0 = p0.add_run(k)
+        r0.font.name = FONT_PRIMARY
+        r0.font.size = Pt(9.5)
+        r0.font.bold = True
+        r0.font.color.rgb = RGB_OBSIDIAN
+
+        p1 = c1.paragraphs[0]
+        p1.paragraph_format.space_after = Pt(0)
+        r1 = p1.add_run(v)
+        r1.font.name = FONT_PRIMARY
+        r1.font.size = Pt(9.5)
+        r1.font.color.rgb = RGB_BODY
+
+    # Spasi menuju footer sampul
+    foot_space = doc.add_paragraph()
+    foot_space.paragraph_format.space_before = Pt(70)
+    foot_space.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    rf1 = foot_space.add_run("Disiapkan khusus untuk operasional Trinity Entertainment Agency\n")
+    rf1.font.name = FONT_PRIMARY
+    rf1.font.size = Pt(9)
+    rf1.font.color.rgb = RGB_MUTED
+    rf2 = foot_space.add_run("Powered by QHIRAN Studio  ·  Hak Cipta Perangkat Lunak © 2026 QHIRAN Studio")
+    rf2.font.name = FONT_PRIMARY
+    rf2.font.size = Pt(8.5)
+    rf2.font.bold = True
+    rf2.font.color.rgb = RGB_OBSIDIAN
+
+
+def setup_headers_and_footers(doc: Document):
+    section = doc.sections[0]
+    section.different_first_page_header_footer = True
+    section.top_margin = Inches(0.85)
+    section.bottom_margin = Inches(0.85)
+    section.left_margin = Inches(1.0)
+    section.right_margin = Inches(1.0)
+
+    # Header halaman isi
+    header = section.header
+    hp = header.paragraphs[0]
+    hp.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    hp.paragraph_format.space_after = Pt(4)
+    hr = hp.add_run("TRINITY LIVE STUDIO  ·  Panduan Pengguna Resmi")
+    hr.font.name = FONT_PRIMARY
+    hr.font.size = Pt(8.5)
+    hr.font.color.rgb = RGB_MUTED
+    set_paragraph_bottom_border(hp, color=HEX_BORDER_SOFT, sz=4)
+
+    # Footer halaman isi
+    footer = section.footer
+    fp = footer.paragraphs[0]
+    fp.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    fp.paragraph_format.space_before = Pt(4)
+    fr_left = fp.add_run("Trinity Entertainment Agency  |  Powered by QHIRAN Studio\t\tHalaman ")
+    fr_left.font.name = FONT_PRIMARY
+    fr_left.font.size = Pt(8.5)
+    fr_left.font.color.rgb = RGB_MUTED
+    fr_num = fp.add_run()
+    fr_num.font.name = FONT_PRIMARY
+    fr_num.font.size = Pt(8.5)
+    fr_num.font.bold = True
+    fr_num.font.color.rgb = RGB_OBSIDIAN
+    add_page_number_field(fr_num)
+
+
+def build_document():
+    doc = Document()
+    configure_styles(doc)
+    setup_headers_and_footers(doc)
+
+    # =====================================================================
+    # SAMPUL
+    # =====================================================================
+    build_cover_page(doc)
+
+    # =====================================================================
+    # HALAMAN 2: TENTANG PANDUAN & DAFTAR ISI
+    # =====================================================================
+    add_section_heading(doc, "Tentang Buku Panduan Ini", page_break=True)
+    add_body(
+        doc,
+        "Buku panduan ini disusun untuk membantu tim produksi dan operator studio "
+        "Trinity Entertainment Agency mengoperasikan aplikasi Trinity Live Studio secara tepat, "
+        "aman, dan stabil selama siaran langsung TikTok LIVE. Seluruh penjelasan difokuskan pada "
+        "penggunaan fitur aplikasi, pemilihan mode koneksi perangkat, pengaturan perangkat "
+        "interaktif (valve, lampu, kipas, mesin gelembung, sprayer), hingga penanganan kendala "
+        "lapangan secara cepat.",
+    )
+    add_callout(
+        doc,
+        "Dokumen Selalu Diperbarui",
+        "Panduan ini diperbarui secara berkala mengikuti setiap penambahan atau penyempurnaan "
+        "fitur terbaru pada aplikasi Trinity Live Studio. Pastikan tim Anda selalu menggunakan "
+        "edisi panduan yang sesuai dengan versi aplikasi yang terpasang di komputer studio.",
+        kind="tip",
+    )
+
+    add_section_heading(doc, "Daftar Isi Panduan")
+    add_styled_table(
+        doc,
+        ["Bab", "Topik Utama", "Ringkasan Isi"],
+        [
+            ["Bab 1", "Pengenalan Trinity Live Studio", "Manfaat aplikasi, 6 fitur inti, dan mengenal area kerja 4 halaman."],
+            ["Bab 2", "Persiapan & Mode Koneksi Perangkat", "Checklist perangkat, perbandingan mode Kabel USB, Wi-Fi, dan Hybrid Otomatis."],
+            ["Bab 3", "Menjalankan Siaran LIVE", "Monitor LIVE, kelola daftar akun streamer, Deteksi LIVE, filter event, dan Stop Darurat."],
+            ["Bab 4", "Mengatur Output & Keselamatan Pin", "Konfigurasi hingga 16 perangkat output, mode anti-spam, dan referensi 19 pin aman."],
+            ["Bab 5", "Aturan Pemicu, Kombo & Gift Streak", "Membuat hingga 32 aturan koin/tap-tap/nama gift, kombo serentak, dan simulator uji."],
+            ["Bab 6", "Template Siap Pakai & Profil", "Template Interactive Chaos (11 alat + 14 aturan), Starter, serta Ekspor & Impor profil."],
+            ["Bab 7", "Pengaturan Wi-Fi & Monitor Perangkat", "Pindai perangkat USB otomatis, ganti Wi-Fi perangkat, cek info alat, dan monitor pesan."],
+            ["Bab 8", "Pengaturan Aplikasi & Pembaruan Mandiri", "Preferensi otomasi, pembaruan konektor TikTok LIVE 1-klik, dan verifikasi keaslian."],
+            ["Bab 9", "Mengatasi Masalah & Checklist Siaran", "Solusi cepat 8 kendala operasional dan daftar periksa 60 detik sebelum Go-LIVE."],
+        ],
+        [0.75, 2.25, 3.5],
+        add_spacer=False,
+    )
+
+    # =====================================================================
+    # BAB 1: PENGENALAN TRINITY LIVE STUDIO
+    # =====================================================================
+    add_chapter_heading(doc, "1", "Pengenalan Trinity Live Studio")
+    add_body(
+        doc,
+        "Trinity Live Studio adalah aplikasi desktop khusus yang menghubungkan interaksi penonton "
+        "TikTok LIVE — seperti Gift (Koin), Tap-Tap Like, Follow, Share, dan Komentar — secara "
+        "langsung ke perangkat fisik interaktif di studio (seperti solenoid valve, mesin gelembung, "
+        "pelontar bola, lampu sirene, kipas, maupun sprayer air). Semua pengaturan perangkat, jadwal "
+        "durasi, dan skenario kombo dapat diatur langsung dari layar tanpa kerumitan teknis.",
+    )
+
+    add_section_heading(doc, "1.1 Enam Kemampuan Utama Aplikasi")
+    add_styled_table(
+        doc,
+        ["Fitur Utama", "Manfaat bagi Operasional Siaran Studio"],
+        [
+            [
+                "Monitor Interaksi Real-Time",
+                "Membaca komentar, tap-tap like, kiriman gift, follow, dan share secara langsung "
+                "dilengkapi ringkasan statistik, filter event, dan catatan aktivitas berwarna.",
+            ],
+            [
+                "Koneksi Perangkat Pintar (USB / Wi-Fi / Hybrid)",
+                "Mendukung koneksi kabel USB langsung yang super stabil dan bebas gangguan sinyal, "
+                "koneksi nirkabel Wi-Fi untuk rig jarak jauh, serta mode Hybrid yang otomatis "
+                "berpindah jalur jika kabel tersenggol saat siaran berlangsung.",
+            ],
+            [
+                "Kontrol Hingga 16 Perangkat & 32 Aturan Kombo",
+                "Setiap perangkat memiliki durasi, jeda istirahat, dan perlindungan anti-spam sendiri. "
+                "Satu gift besar dapat memicu beberapa perangkat atau seluruh rig secara bersamaan.",
+            ],
+            [
+                "Anti Double-Fire & Pelindung Perangkat",
+                "Menghitung kiriman gift beruntun (streak) secara akurat agar alat tidak menyala "
+                "ganda, dilengkapi tombol Stop Darurat 1-klik untuk keamanan kru di panggung.",
+            ],
+            [
+                "Daftar Akun Streamer & Deteksi LIVE",
+                "Menyimpan banyak akun talent/host studio dan memeriksa secara serentak akun mana "
+                "yang sedang aktif siaran untuk langsung dihubungkan.",
+            ],
+            [
+                "Pembaruan Konektor Mandiri (1-Klik)",
+                "Jika layanan TikTok melakukan pembaruan, operator dapat memperbarui modul koneksi "
+                "langsung dari halaman Pengaturan dalam satu klik tanpa perlu instal ulang.",
+            ],
+        ],
+        [2.2, 4.3],
+    )
+
+    add_section_heading(doc, "1.2 Mengenal Tata Letak Aplikasi")
+    add_body(
+        doc,
+        "Aplikasi dirancang dengan tampilan desktop minimalis agar operator mudah memantau "
+        "kondisi siaran dalam sekali pandang:",
+    )
+    add_bullet(
+        doc,
+        "Menu Navigasi Samping Kiri: ",
+        "Menyediakan 4 halaman utama yang selalu mudah dijangkau — Live Monitor, Aktuator & Kombo, "
+        "Perangkat & Wi-Fi, serta Pengaturan. Perpindahan antar halaman tidak menghentikan siaran yang sedang berjalan.",
+    )
+    add_bullet(
+        doc,
+        "Indikator Status & Layar Pembuka Cepat: ",
+        "Saat aplikasi dibuka, tampil animasi pembuka resmi Trinity Entertainment Agency (Anda dapat "
+        "mengklik layar atau menekan Esc untuk langsung masuk). Di bagian atas layar kerja selalu "
+        "tampil indikator status koneksi perangkat (USB Direct / Wi-Fi / Offline) dan indikator LIVE Aktif.",
+    )
+    add_bullet(
+        doc,
+        "Tombol Stop Darurat: ",
+        "Tersedia di sudut kanan atas pada setiap halaman, di halaman Live Monitor, maupun di halaman "
+        "Aktuator & Kombo untuk mematikan seluruh perangkat fisik seketika kapan pun dibutuhkan.",
+    )
+
+    # =====================================================================
+    # BAB 2: PERSIAPAN AWAL & KONEKSI PERANGKAT KONTROL
+    # =====================================================================
+    add_chapter_heading(doc, "2", "Persiapan Awal & Mode Koneksi Perangkat")
+    add_body(
+        doc,
+        "Stabilitas siaran interaktif sangat ditentukan oleh kesiapan fisik dan pemilihan mode "
+        "koneksi yang tepat antara komputer operator dan kotak kontrol perangkat studio.",
+    )
+
+    add_section_heading(doc, "2.1 Persiapan Perangkat & Menjalankan Aplikasi")
+    add_bullet(
+        doc,
+        "Paket Aplikasi Siap Pakai (Portabel): ",
+        "Ekstrak folder rilis resmi ke komputer Windows studio lalu klik ganda aplikasi Trinity Live "
+        "Studio secara langsung tanpa perlu proses instalasi rumit. Pastikan seluruh berkas pendamping "
+        "di dalam folder rilis tetap berada satu folder agar fitur pembaruan mandiri dan verifikasi keaslian bekerja optimal.",
+    )
+    add_bullet(
+        doc,
+        "Komputer Operator: ",
+        "Gunakan komputer Windows dengan koneksi internet stabil untuk memantau siaran TikTok LIVE.",
+    )
+    add_bullet(
+        doc,
+        "Kabel USB Data Berkualitas: ",
+        "Gunakan kabel USB data (bukan kabel khusus pengisi daya) dengan panjang ideal maksimal "
+        "1,5 hingga 2 meter. Kabel yang dilengkapi cincin peredam gangguan (ferrite) sangat disarankan "
+        "apabila rig menggunakan banyak valve atau pompa listrik.",
+    )
+    add_bullet(
+        doc,
+        "Sumber Daya Terpisah untuk Aktuator: ",
+        "Pastikan modul relay dan perangkat 12V/220V (solenoid valve, mesin gelembung, sirene, pompa) "
+        "menggunakan adaptor daya tersendiri yang memadai, bukan mengambil daya dari port USB komputer.",
+    )
+
+    add_section_heading(doc, "2.2 Memilih Mode Koneksi Perangkat (USB vs Wi-Fi vs Hybrid)")
+    add_body(
+        doc,
+        "Trinity Live Studio menyediakan 3 pilihan mode koneksi yang dapat disesuaikan dengan "
+        "tata letak studio Anda:",
+    )
+    add_styled_table(
+        doc,
+        ["Mode Koneksi", "Kapan Digunakan", "Keunggulan Operasional"],
+        [
+            [
+                "Kabel USB Langsung\n(Direkomendasikan)",
+                "Standar harian studio ketika kotak kontrol berjarak maksimal 2–3 meter dari PC operator.",
+                "Stabilitas paling tinggi, respon paling cepat, radio Wi-Fi pada alat otomatis nonaktif "
+                "sehingga lebih dingin, hemat daya, dan kebal terhadap gangguan sinyal Wi-Fi studio.",
+            ],
+            [
+                "Wi-Fi Nirkabel",
+                "Saat rig interaktif berada jauh dari komputer operator (> 5 meter) sehingga tidak "
+                "memungkinkan penarikan kabel USB.",
+                "Bebas kabel dari komputer ke rig. Pastikan komputer dan kotak kontrol berada dalam "
+                "jaringan Wi-Fi 2.4 GHz yang sama dengan sinyal kuat.",
+            ],
+            [
+                "Hybrid Otomatis\n(USB + Cadangan Wi-Fi)",
+                "Untuk siaran penting berdurasi panjang yang membutuhkan jalur cadangan otomatis.",
+                "Menggunakan kabel USB sebagai jalur utama. Apabila kabel USB tersenggol atau terlepas "
+                "di tengah siaran, aplikasi otomatis mengalihkan perintah ke Wi-Fi tanpa menghentikan sesi LIVE.",
+            ],
+        ],
+        [1.55, 2.2, 2.75],
+    )
+
+    add_callout(
+        doc,
+        "Rekomendasi Terbaik untuk Rig Banyak Valve",
+        "Untuk rig dengan banyak solenoid valve atau kombo serentak, sangat disarankan menggunakan "
+        "mode Kabel USB Langsung sebagai pengaturan utama. Mode ini menghilangkan masalah koneksi "
+        "putus-sambung akibat gangguan sinyal nirkabel maupun lonjakan beban listrik saat kombo menyala.",
+        kind="tip",
+    )
+
+    add_section_heading(doc, "2.3 Cara Menghubungkan Perangkat Kontrol")
+    add_step(
+        doc,
+        1,
+        "Koneksi via Kabel USB Langsung: ",
+        "Colokkan kabel USB dari kotak kontrol ke komputer. Buka halaman Perangkat & Wi-Fi (atau klik "
+        "indikator USB di atas), tekan tombol Scan USB Board, pilih perangkat yang ditandai sebagai "
+        "perangkat kontrol studio, lalu klik Hubungkan.",
+    )
+    add_step(
+        doc,
+        2,
+        "Koneksi via Wi-Fi (Bila Memakai Mode Wi-Fi / Hybrid): ",
+        "Pastikan Wi-Fi kotak kontrol sudah terhubung ke router yang sama dengan komputer. Pada "
+        "halaman Live Monitor, klik Cari & Hubungkan Otomatis. Jika jaringan membatasi pencarian "
+        "otomatis, masukkan alamat IP perangkat pada kolom IP Manual lalu klik Hubungkan.",
+    )
+    add_step(
+        doc,
+        3,
+        "Pastikan Status Hijau: ",
+        "Setelah tersambung, indikator koneksi di bagian atas akan berubah menjadi hijau dan "
+        "menampilkan jalur aktif yang digunakan (USB Langsung atau Wi-Fi).",
+    )
+
+    # =====================================================================
+    # BAB 3: MENJALANKAN SIARAN LIVE (LIVE MONITOR)
+    # =====================================================================
+    add_chapter_heading(doc, "3", "Menjalankan Siaran LIVE (Live Monitor)")
+    add_body(
+        doc,
+        "Halaman Live Monitor adalah pusat kendali harian selama siaran berlangsung. Dari sini "
+        "operator memilih akun talent yang sedang LIVE, memantau statistik penonton, dan mengawasi "
+        "setiap perangkat yang terpicu.",
+    )
+
+    add_section_heading(doc, "3.1 Memilih Akun & Mengelola Daftar Streamer")
+    add_step(
+        doc,
+        1,
+        "Masukkan Akun TikTok: ",
+        "Ketik nama pengguna langsung (misalnya nama_talent atau @nama_talent) atau tempel tautan "
+        "siaran TikTok LIVE pada kolom Username / Tautan LIVE.",
+    )
+    add_step(
+        doc,
+        2,
+        "Simpan ke Daftar Akun Studio: ",
+        "Klik tombol + Simpan agar akun tersimpan di daftar permanen aplikasi. Anda dapat memberi "
+        "label (misalnya 'Studio A' atau 'Host Utama') dan menandai ikon bintang (★) sebagai akun utama.",
+    )
+    add_step(
+        doc,
+        3,
+        "Deteksi LIVE Otomatis: ",
+        "Jika agensi memiliki beberapa akun talent yang bergantian siaran, klik tombol Scan LIVE "
+        "pada panel Akun Streamer. Aplikasi akan memeriksa seluruh akun secara serentak dan otomatis "
+        "memilih akun yang sedang aktif siaran saat itu.",
+    )
+
+    add_section_heading(doc, "3.2 Memulai Pemantauan & Filter Interaksi")
+    add_step(
+        doc,
+        1,
+        "Cek Status LIVE (Opsional): ",
+        "Klik Cek LIVE untuk memastikan akun target sudah benar-benar memulai siaran di TikTok.",
+    )
+    add_step(
+        doc,
+        2,
+        "Mulai Pemantauan: ",
+        "Klik tombol Mulai. Status akan berubah menjadi Terhubung ke Siaran dan setiap interaksi "
+        "penonton mulai tampil secara langsung pada 4 kartu ringkasan (Komentar, Like, Gift, Follow/Share) "
+        "serta layar catatan aktivitas.",
+    )
+    add_step(
+        doc,
+        3,
+        "Atur Filter Event: ",
+        "Gunakan 5 kotak centang Filter Event (Gift, Like, Follow, Share, Komentar) untuk menentukan "
+        "jenis interaksi apa saja yang boleh diteruskan ke perangkat fisik. Secara standar, Komentar "
+        "dimatikan agar perangkat tidak terus menyala saat obrolan ramai, namun dapat dinyalakan kapan saja.",
+    )
+    add_step(
+        doc,
+        4,
+        "Mengakhiri Sesi: ",
+        "Setelah siaran selesai, klik Berhenti untuk memutus pemantauan dengan rapi.",
+    )
+
+    add_callout(
+        doc,
+        "Tombol Stop Darurat (STOP SEMUA)",
+        "Jika terjadi kendala teknis di panggung — misalnya valve macet, air sprayer meluap, "
+        "atau host meminta jeda mendadak — segera tekan tombol merah STOP SEMUA. Aplikasi akan "
+        "langsung memerintahkan seluruh perangkat mati seketika dan mengosongkan antrean pemicu.",
+        kind="warn",
+    )
+
+    # =====================================================================
+    # BAB 4: MENGATUR OUTPUT AKTUATOR & KESELAMATAN PIN
+    # =====================================================================
+    add_chapter_heading(doc, "4", "Mengatur Output Aktuator & Keselamatan Pin")
+    add_body(
+        doc,
+        "Pada halaman Aktuator & Aturan, pengaturan dibagi menjadi dua bagian yang terpisah agar "
+        "rapi dan fleksibel: Bagian 1 untuk mendefinisikan perangkat fisik yang terpasang pada pin "
+        "kotak kontrol, dan Bagian 2 untuk menentukan hadiah apa yang memicu perangkat tersebut.",
+    )
+
+    add_section_heading(doc, "4.1 Menambah & Mengatur Perangkat Output (Maks. 16 Channel)")
+    add_body(
+        doc,
+        "Buka sub-halaman 1. Output & Pin Relay, lalu klik Tambah Perangkat untuk mendaftarkan "
+        "setiap alat yang terpasang di rig Anda:",
+    )
+    add_bullet(
+        doc,
+        "Nama Perangkat & Catatan: ",
+        "Beri nama yang mudah dikenali kru (contoh: Valve 1, Mesin Gelembung, Lampu Sirene) beserta "
+        "catatan singkat efek fisiknya (contoh: 'Menjatuhkan ember di Meja 1').",
+    )
+    add_bullet(
+        doc,
+        "Pin Output Aman: ",
+        "Pilih nomor pin sesuai kabel yang terpasang di kotak kontrol. Aplikasi otomatis mencegah "
+        "dua perangkat memakai nomor pin yang sama.",
+    )
+    add_bullet(
+        doc,
+        "Logika Relay (Active-LOW / Active-HIGH): ",
+        "Sebagian besar modul relay standar menyala saat diberi sinyal Active-LOW (pengaturan bawaan). "
+        "Jika saat diuji alat justru menyala terbalik, ubah pilihan ini ke Active-HIGH.",
+    )
+    add_bullet(
+        doc,
+        "Durasi Nyala & Jeda Istirahat (Cooldown): ",
+        "Tentukan berapa lama alat menyala sekali picu (50 milidetik hingga 5 menit) dan waktu jeda "
+        "istirahat setelah mati agar komponen mekanis tidak cepat panas.",
+    )
+    add_bullet(
+        doc,
+        "Perlindungan Anti-Spam (Saat Penonton Ramai): ",
+        "Pilih salah satu dari 3 perilaku ketika hadiah masuk beruntun saat alat masih menyala:\n"
+        "• Abaikan (Aman): Hadiah susulan selama alat aktif/istirahat diabaikan. Cocok untuk valve jatuh atau mekanisme sekali hentak.\n"
+        "• Perpanjang Durasi: Waktu nyala ditambah hingga batas durasi maksimal. Cocok untuk mesin gelembung, lampu sirene, kipas, atau sprayer.\n"
+        "• Antrekan: Pemicu dimasukkan ke daftar tunggu (dibatasi batas antrean maksimal) lalu dijalankan bergantian setelah jeda istirahat.",
+    )
+    add_bullet(
+        doc,
+        "Tombol Test Nyala: ",
+        "Gunakan tombol uji ini untuk mengetes satu per satu alat secara fisik sebelum siaran "
+        "dimulai tanpa perlu menunggu penonton mengirim gift.",
+    )
+
+    add_section_heading(doc, "4.2 Panduan Keselamatan Pin Perangkat Kontrol", page_break=True)
+    add_callout(
+        doc,
+        "Perlindungan Otomatis Pin Terlarang",
+        "Aplikasi hanya mengizinkan 19 pin yang aman untuk menggerakkan relay/aktuator. Pin sistem "
+        "khusus (seperti pin 0, 1, 3, 6–11, dan 34–39) diblokir secara otomatis untuk mencegah "
+        "kotak kontrol gagal menyala, restart sendiri, atau merusak memori internal perangkat.",
+        kind="warn",
+    )
+    add_styled_table(
+        doc,
+        ["Kategori Keamanan", "Daftar Nomor Pin", "Saran Pemakaian di Rig Studio"],
+        [
+            [
+                "Sangat Aman\n(Prioritas Utama)",
+                "Pin 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33",
+                "Gunakan 12 pin ini terlebih dahulu untuk semua valve utama, sprayer, sirene, "
+                "pelontar bola, dan mesin gelembung.",
+            ],
+            [
+                "Aman\n(Ekspansi)",
+                "Pin 4, 13, 14",
+                "Gunakan jika rig Anda membutuhkan lebih dari 12 perangkat output.",
+            ],
+            [
+                "Cadangan Khusus",
+                "Pin 2, 5, 12, 15",
+                "Hanya digunakan jika seluruh 15 pin di atas sudah terpakai penuh. Hindari "
+                "beban berat langsung pada pin 12 saat perangkat baru dinyalakan.",
+            ],
+        ],
+        [1.5, 2.25, 2.75],
+        add_spacer=False,
+    )
+
+    # =====================================================================
+    # BAB 5: ATURAN PEMICU, KOMBO & GIFT STREAK
+    # =====================================================================
+    add_chapter_heading(doc, "5", "Aturan Pemicu, Kombo & Gift Streak")
+    add_body(
+        doc,
+        "Sub-halaman 2. Aturan Pemicu & Kombo memungkinkan Anda menyusun skenario interaksi "
+        "hingga 32 aturan berbeda. Satu perangkat fisik dapat dipicu oleh lebih dari satu aturan "
+        "(misalnya oleh 50 Tap-Tap Like sekaligus oleh Gift 1 Koin), dan satu Gift besar dapat "
+        "memicu beberapa perangkat atau seluruh perangkat sekaligus.",
+    )
+
+    add_section_heading(doc, "5.1 Lima Mode Pencocokan Aturan")
+    add_styled_table(
+        doc,
+        ["Mode Pencocokan", "Cara Kerja", "Contoh Penggunaan Nyata"],
+        [
+            ["Tepat (= N Koin)", "Aktif hanya jika nilai koin sama persis dengan angka target.", "199 Koin memicu Valve 1; 200 Koin memicu Kombo Valve 2 + 3."],
+            ["Minimal (≥ N Koin)", "Aktif jika nilai koin sama dengan atau lebih besar dari target.", "1000+ Koin memicu KOMBO SEMUA PERANGKAT."],
+            ["Rentang (Min–Maks)", "Aktif jika koin berada di antara nilai batas bawah dan batas atas.", "50 sampai 98 Koin menyalakan Lampu Strobo."],
+            ["Kelipatan (Tiap N)", "Menghitung akumulasi dan aktif setiap mencapai kelipatan N.", "Setiap kelipatan 50 Tap-Tap Like memicu Valve 6."],
+            ["Nama Gift Tertentu", "Aktif apabila nama hadiah TikTok mengandung kata yang ditentukan.", "Setiap gift bernama 'Rose' menyalakan Mesin Gelembung."],
+        ],
+        [1.55, 2.35, 2.6],
+    )
+
+    add_section_heading(doc, "5.2 Mengatur Mode Perhitungan Gift Streak (Anti Double-Fire)")
+    add_body(
+        doc,
+        "Saat penonton mengetuk gift yang sama berkali-kali secara cepat (misalnya mengirim 5 Rose "
+        "berturut-turut), TikTok mengirimkan pembaruan berulang. Aplikasi menyediakan 2 pilihan "
+        "perhitungan di menu Profil & Template:",
+    )
+    add_bullet(
+        doc,
+        "Total Koin Akhir Streak (Direkomendasikan): ",
+        "Menunggu hingga rentetan ketukan penonton selesai, lalu menghitung total keseluruhan koin "
+        "satu kali saja. Paling akurat untuk aturan kombo dan koin tepat agar alat tidak menyala berkali-kali.",
+    )
+    add_bullet(
+        doc,
+        "Respons Instan Per Unit: ",
+        "Langsung merespons setiap tambahan unit gift saat penonton masih mengetuk, tanpa menghitung "
+        "ulang paket yang sudah pernah diproses. Cocok untuk reaksi super cepat pada gift kecil.",
+    )
+
+    add_section_heading(doc, "5.3 Simulator Uji Aturan & Sinkronisasi ke Perangkat")
+    add_step(
+        doc,
+        1,
+        "Uji Skenario di Simulator: ",
+        "Klik tombol Simulasi di halaman Aktuator. Pilih jenis event (misalnya Gift 200 Koin atau "
+        "50 Like) atau klik tombol cepat yang tersedia. Layar akan langsung menampilkan aturan dan "
+        "perangkat mana saja yang akan aktif. Anda juga dapat menekan tombol Eksekusi Fisik untuk "
+        "mengetes efek kombonya langsung di rig panggung.",
+    )
+    add_step(
+        doc,
+        2,
+        "Simpan & Kirim ke Perangkat: ",
+        "Setiap kali selesai menambah atau mengubah daftar perangkat, klik Simpan & Kirim agar "
+        "pengaturan tersimpan permanen di memori kotak kontrol (tetap tersimpan meskipun listrik mati).",
+    )
+    add_step(
+        doc,
+        3,
+        "Baca dari Perangkat: ",
+        "Jika Anda menghubungkan kotak kontrol ke komputer lain, klik Baca Perangkat untuk menarik "
+        "kembali daftar pin perangkat yang tersimpan di dalam alat.",
+    )
+
+    # =====================================================================
+    # BAB 6: TEMPLATE SIAP PAKAI & CADANGAN PROFIL
+    # =====================================================================
+    add_chapter_heading(doc, "6", "Template Siap Pakai & Cadangan Profil")
+    add_body(
+        doc,
+        "Agar operator tidak perlu mengisi puluhan perangkat dari nol, Trinity Live Studio "
+        "menyediakan 2 template siap pakai di menu Profil / Template. Seluruh isi template "
+        "sepenuhnya dapat diedit, ditambah, atau dihapus sesuai kreativitas acara Anda.",
+    )
+
+    add_section_heading(doc, "6.1 Template Interactive Chaos (11 Perangkat + 14 Aturan)")
+    add_body(
+        doc,
+        "Dirancang untuk konsep siaran interaktif berenergi tinggi lengkap dengan 2 kombo spesial:",
+    )
+    add_styled_table(
+        doc,
+        ["Pemicu Penonton", "Target Perangkat", "Pin Bawaan", "Durasi & Karakteristik"],
+        [
+            ["1 Koin / 50 Tap-Tap Like", "Valve 6 (Gelas / Mangkuk)", "Pin 22", "0,8 dtk · Mode Antre"],
+            ["5 Koin", "Pelontar Pingpong", "Pin 25", "3 dtk · Perpanjang (maks 12 dtk)"],
+            ["6 Koin", "Lampu Sirene", "Pin 32", "4 dtk · Perpanjang (maks 16 dtk)"],
+            ["10 Koin", "Valve 5 (Magic Com)", "Pin 21", "0,8 dtk · Mode Antre"],
+            ["15 Koin", "Valve 4 (Belanga)", "Pin 19", "0,8 dtk · Mode Antre"],
+            ["20 Koin", "Valve 7 (Tiup Balon)", "Pin 23", "3 dtk · Perpanjang (maks 12 dtk)"],
+            ["30 Koin", "Mesin Gelembung", "Pin 26", "4 dtk · Perpanjang (maks 16 dtk)"],
+            ["99 Koin", "Valve 3 (Ember Meja 1)", "Pin 18", "1 dtk · Abaikan saat aktif"],
+            ["100 Koin", "Valve 2 (Ember Meja 2)", "Pin 17", "1 dtk · Abaikan saat aktif"],
+            ["149 Koin", "Sprayer / Efek Hujan", "Pin 27", "10 dtk · Perpanjang (maks 30 dtk)"],
+            ["199 Koin", "Valve 1 (Meja 1 + Ember)", "Pin 16", "1 dtk · Abaikan saat aktif"],
+            ["200 Koin (KOMBO)", "Valve 2 + Valve 3 Serentak", "Pin 17 & 18", "Mengikuti durasi tiap valve"],
+            ["1000+ Koin (MEGA KOMBO)", "SEMUA 11 PERANGKAT", "Semua Pin", "Seluruh rig aktif bersamaan!"],
+        ],
+        [1.55, 1.95, 0.95, 2.05],
+    )
+
+    add_section_heading(doc, "6.2 Template Starter & Fitur Ekspor / Impor Profil")
+    add_bullet(
+        doc,
+        "Template Starter (Pemula): ",
+        "Berisi 2 perangkat contoh (Lampu Sirine untuk Gift dan Kipas/Strobo untuk kelipatan 10 Like) "
+        "untuk uji coba cepat rig sederhana.",
+    )
+    add_bullet(
+        doc,
+        "Ekspor Profil (Simpan Cadangan): ",
+        "Menyimpan seluruh daftar perangkat, aturan pemicu, dan mode Gift Streak menjadi satu file "
+        "profil cadangan. Sangat berguna bila studio memiliki beberapa tema acara berbeda (mis. Tema "
+        "Horor, Tema Komedi, Tema Tantangan).",
+    )
+    add_bullet(
+        doc,
+        "Impor Profil: ",
+        "Memuat kembali file profil cadangan dalam hitungan detik. Aplikasi otomatis memeriksa "
+        "keamanan pin dan kelengkapan aturan sebelum menerapkannya.",
+    )
+
+    # =====================================================================
+    # BAB 7: PENGATURAN WIFI PERANGKAT & MONITOR PERANGKAT
+    # =====================================================================
+    add_chapter_heading(doc, "7", "Pengaturan Wi-Fi & Monitor Perangkat")
+    add_body(
+        doc,
+        "Halaman Perangkat & Wi-Fi digunakan untuk mengelola koneksi kabel USB, mengubah jaringan "
+        "Wi-Fi pada kotak kontrol (jika ingin memakai mode Wi-Fi atau Hybrid), memantau kondisi "
+        "kesehatan perangkat, serta merestart alat secara aman.",
+    )
+
+    add_section_heading(doc, "7.1 Memindai & Menghubungkan Perangkat USB")
+    add_step(
+        doc,
+        1,
+        "Buka Pemindai Board USB: ",
+        "Klik tombol Scan Board. Jendela pemindai otomatis mendeteksi perangkat yang baru "
+        "dicolokkan atau dicabut setiap 1,2 detik dan menempatkan kotak kontrol studio di urutan paling atas.",
+    )
+    add_step(
+        doc,
+        2,
+        "Pilih & Hubungkan: ",
+        "Klik Pilih & Hubungkan langsung dari daftar pemindai, atau pilih perangkat pada menu Port USB "
+        "dengan kecepatan standar (115200) lalu klik Hubungkan USB.",
+    )
+    add_step(
+        doc,
+        3,
+        "Deteksi Pencabutan Otomatis: ",
+        "Jika kabel USB tercabut mendadak, aplikasi mendeteksi pemutusan secara instan dalam "
+        "setengah detik dan menampilkan pemberitahuan agar operator segera menyambungkan kembali.",
+    )
+
+    add_section_heading(doc, "7.2 Mengubah Jaringan Wi-Fi pada Kotak Kontrol")
+    add_step(
+        doc,
+        1,
+        "Pindai Jaringan Sekitar: ",
+        "Pastikan kotak kontrol terhubung via USB, lalu klik tombol Scan Wi-Fi. Pilih nama jaringan "
+        "Wi-Fi studio (2.4 GHz) dari daftar yang muncul beserta indikator kekuatan sinyalnya.",
+    )
+    add_step(
+        doc,
+        2,
+        "Masukkan Kata Sandi & Terapkan: ",
+        "Isi kata sandi Wi-Fi (minimal 8 karakter untuk jaringan berpassword, atau kosongkan untuk "
+        "jaringan terbuka), gunakan tombol Lihat bila perlu memeriksa ejaan, lalu klik Simpan Wi-Fi.",
+    )
+    add_step(
+        doc,
+        3,
+        "Perlindungan Gagal Sambung Otomatis: ",
+        "Kotak kontrol akan menguji jaringan Wi-Fi baru terlebih dahulu sebelum menyimpannya. "
+        "Jika kata sandi salah atau router tidak terjangkau, alat otomatis kembali ke jaringan "
+        "Wi-Fi sebelumnya sehingga tidak kehilangan pengaturan.",
+    )
+    add_callout(
+        doc,
+        "Catatan Penting Mengenai Jaringan Wi-Fi",
+        "Kotak kontrol studio hanya mendukung jaringan Wi-Fi frekuensi 2.4 GHz (bukan 5 GHz). "
+        "Jika menggunakan mode Kabel USB Langsung, Anda tidak wajib mengatur Wi-Fi sama sekali.",
+        kind="note",
+    )
+
+    # =====================================================================
+    # BAB 8: PENGATURAN APLIKASI, PEMBARUAN MANDIRI & LISENSI
+    # =====================================================================
+    add_chapter_heading(doc, "8", "Pengaturan Aplikasi & Pembaruan Mandiri")
+
+    add_section_heading(doc, "8.1 Preferensi Otomasi & Koneksi")
+    add_body(
+        doc,
+        "Pada halaman Pengaturan, operator dapat menyesuaikan perilaku aplikasi sesuai alur kerja studio:",
+    )
+    add_bullet(
+        doc,
+        "Mode Koneksi Bawaan: ",
+        "Pilih apakah aplikasi bekerja dalam mode Kabel USB Langsung (Direkomendasikan), Wi-Fi "
+        "Nirkabel, atau Hybrid Otomatis.",
+    )
+    add_bullet(
+        doc,
+        "Sambung Ulang Otomatis: ",
+        "Jika diaktifkan, aplikasi secara otomatis mencoba menyambungkan kembali kotak kontrol "
+        "apabila koneksi sempat terputus.",
+    )
+    add_bullet(
+        doc,
+        "Deteksi LIVE Saat Aplikasi Dibuka: ",
+        "Secara otomatis memeriksa daftar akun streamer agensi begitu aplikasi dijalankan.",
+    )
+    add_bullet(
+        doc,
+        "Cek Pembaruan Konektor Otomatis: ",
+        "Memberi notifikasi ringan apabila tersedia pembaruan kompatibilitas layanan TikTok LIVE.",
+    )
+
+    add_section_heading(doc, "8.2 Memperbarui Konektor TikTok LIVE Secara Mandiri (1-Klik)")
+    add_body(
+        doc,
+        "Layanan TikTok LIVE sesekali melakukan penyesuaian sistem di sisi platform mereka. "
+        "Trinity Live Studio dilengkapi fitur Pembaruan Konektor Mandiri sehingga operator dapat "
+        "memperbarui komponen koneksi secara langsung tanpa perlu menunggu pemasangan ulang aplikasi:",
+    )
+    add_step(
+        doc,
+        1,
+        "Periksa Pembaruan: ",
+        "Buka halaman Pengaturan lalu klik tombol Cek Pembaruan pada panel Pembaruan Konektor TikTok LIVE.",
+    )
+    add_step(
+        doc,
+        2,
+        "Jalankan Pembaruan 1-Klik & Uji Otomatis: ",
+        "Jika versi terbaru tersedia, klik Perbarui Konektor Sekarang. Aplikasi akan mengunduh paket, "
+        "memeriksa keaslian digitalnya, serta menjalankan uji kelayakan otomatis sebelum diterapkan. "
+        "Apabila unduhan tidak lengkap atau gagal uji, aplikasi otomatis mempertahankan versi lama "
+        "sehingga jadwal siaran tetap aman.",
+    )
+    add_step(
+        doc,
+        3,
+        "Pulihkan Versi Sebelumnya atau Bawaan (Jika Diperlukan): ",
+        "Tersedia dua opsi pemulihan cepat: Pulihkan Versi Sebelumnya untuk kembali tepat ke "
+        "versi sebelum pembaruan terakhir, atau Reset Bawaan untuk memulihkan ke pengaturan awal aplikasi.",
+    )
+
+    add_section_heading(doc, "8.3 Memeriksa Keaslian Aplikasi & Hak Cipta")
+    add_body(
+        doc,
+        "Buka jendela Tentang & Keaslian Aplikasi dari halaman Pengaturan untuk melihat versi "
+        "aplikasi, informasi edisi klien Trinity Entertainment Agency, lisensi resmi QHIRAN Studio, "
+        "serta status pemeriksaan keaslian berkas aplikasi:",
+    )
+    add_styled_table(
+        doc,
+        ["Indikator Status", "Arti Pemeriksaan", "Tindakan Operator"],
+        [
+            [
+                "Terverifikasi Asli",
+                "Aplikasi utuh, tidak berubah, dan sesuai dengan segel resmi QHIRAN Studio.",
+                "Aman digunakan untuk operasional siaran harian.",
+            ],
+            [
+                "Terverifikasi Lokal",
+                "Berkas aplikasi 100% utuh dan bertanda tangan pembuat resmi untuk edisi studio pribadi.",
+                "Normal untuk aplikasi edisi khusus agensi; aman digunakan.",
+            ],
+            [
+                "Peringatan Modifikasi",
+                "Terdeteksi kerusakan berkas atau perubahan tidak sah setelah aplikasi dirilis.",
+                "Hentikan pemakaian dan pasang ulang file instalasi resmi dari QHIRAN Studio.",
+            ],
+        ],
+        [1.55, 2.55, 2.4],
+        add_spacer=False,
+    )
+
+    # =====================================================================
+    # BAB 9: TROUBLESHOOTING & CHECKLIST PRA-SIARAN
+    # =====================================================================
+    add_chapter_heading(doc, "9", "Mengatasi Masalah & Checklist Pra-Siaran")
+
+    add_section_heading(doc, "9.1 Tabel Solusi Cepat Masalah Umum")
+    add_styled_table(
+        doc,
+        ["Gejala / Masalah", "Kemungkinan Penyebab", "Langkah Perbaikan Cepat"],
+        [
+            [
+                "Kotak kontrol tidak muncul di Scan USB Board",
+                "Kabel hanya mendukung pengisian daya (tanpa jalur data) atau driver USB belum terpasang.",
+                "Ganti dengan kabel USB data yang baik, pindahkan ke port USB lain di PC, lalu klik Segarkan.",
+            ],
+            [
+                "Koneksi Wi-Fi sering putus-sambung saat kombo menyala",
+                "Gangguan sinyal Wi-Fi atau lonjakan beban listrik saat banyak valve aktif bersamaan.",
+                "Alihkan ke mode Kabel USB Langsung (Direkomendasikan) dan pastikan adaptor daya 12V untuk relay/valve terpisah dari USB PC.",
+            ],
+            [
+                "Relay menyala terus / bekerja terbalik",
+                "Pengaturan logika Active-LOW vs Active-HIGH tidak sesuai dengan tipe modul relay.",
+                "Buka pengaturan perangkat tersebut di halaman Aktuator, ubah pilihan Active-LOW/HIGH, lalu klik Simpan & Kirim.",
+            ],
+            [
+                "Gift masuk di layar tetapi alat tidak menyala",
+                "Filter Event Gift belum dicentang, aturan koin tidak cocok, atau perangkat sedang nonaktif.",
+                "Pastikan kotak centang Gift aktif di Live Monitor, uji nilai koin di tombol Simulasi, dan pastikan Simpan & Kirim sudah ditekan.",
+            ],
+            [
+                "Satu gift menyala berulang kali saat streak",
+                "Mode Gift Streak berada pada Respons Instan Per Unit atau penonton mengirim terpisah.",
+                "Ubah Mode Gift Streak ke Total Koin Akhir Streak di menu Profil / Template.",
+            ],
+            [
+                "Akun dinyatakan Offline padahal sudah LIVE",
+                "Ejaan username keliru, akun baru saja mulai LIVE (< 10 detik), atau koneksi internet PC terganggu.",
+                "Periksa kembali ejaan username/tautan, tunggu 10–15 detik setelah host menekan Go LIVE, lalu klik Cek LIVE lagi.",
+            ],
+            [
+                "Koneksi TikTok LIVE tiba-tiba gagal terhubung",
+                "Ada perubahan sistem dari pihak TikTok atau batas permintaan sementara tercapai.",
+                "Buka Pengaturan → klik Cek Pembaruan Konektor. Jika diminta menunggu sesaat, jeda 30–60 detik lalu coba Mulai kembali.",
+            ],
+            [
+                "Perangkat fisik macet menyala di panggung",
+                "Gangguan mekanis pada relay atau antrean pemicu masih tersisa.",
+                "Segera tekan tombol merah STOP SEMUA di layar. Jika tetap menyala secara mekanis, matikan sakelar daya adaptor 12V.",
+            ],
+        ],
+        [1.7, 2.1, 2.7],
+    )
+
+    add_section_heading(doc, "9.2 Checklist 60 Detik Sebelum Go-LIVE", page_break=True)
+    add_body(
+        doc,
+        "Lakukan 6 pemeriksaan cepat berikut sebelum host memulai siaran agar seluruh rangkaian "
+        "acara berjalan lancar tanpa kendala:",
+    )
+    add_step(doc, 1, "Cek Daya & Kabel: ", "Adaptor 12V rig aktif dan kabel USB data terpasang kencang.")
+    add_step(doc, 2, "Cek Status Hijau: ", "Indikator koneksi perangkat di bagian atas aplikasi berwarna hijau (USB Langsung atau Wi-Fi).")
+    add_step(doc, 3, "Uji 1 Perangkat & Kombo: ", "Jalankan 1 kali Test Nyala atau uji Simulator Fisik untuk memastikan seluruh valve dan relay merespons normal.")
+    add_step(doc, 4, "Cek Mode Gift Streak & Filter: ", "Pastikan Mode Gift Streak sesuai skenario acara dan kotak centang Filter Event yang diinginkan sudah aktif.")
+    add_step(doc, 5, "Pastikan Akun Talent Tepat: ", "Pilih akun streamer target dari daftar lalu tekan Mulai sesaat setelah host resmi LIVE.")
+    add_step(doc, 6, "Siapkan Tombol Stop Darurat: ", "Pastikan operator mengetahui posisi tombol merah STOP SEMUA untuk antisipasi darurat di panggung.")
+
+    # Kartu penutup profesional
+    sp_end = doc.add_paragraph()
+    sp_end.paragraph_format.space_before = Pt(18)
+    sp_end.paragraph_format.space_after = Pt(4)
+
+    close_tbl = doc.add_table(rows=1, cols=1)
+    close_tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+    close_tbl.autofit = False
+    cc = close_tbl.cell(0, 0)
+    cc.width = Inches(6.5)
+    set_cell_shading(cc, HEX_OBSIDIAN)
+    set_cell_margins(cc, top=140, bottom=140, left=180, right=180)
+    set_cell_borders(cc, top=("single", 18, HEX_CYAN))
+    cp1 = cc.paragraphs[0]
+    cp1.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    cp1.paragraph_format.space_after = Pt(4)
+    cr1 = cp1.add_run("TRINITY LIVE STUDIO  ·  EDISI TRINITY ENTERTAINMENT AGENCY")
+    cr1.font.name = FONT_PRIMARY
+    cr1.font.size = Pt(10)
+    cr1.font.bold = True
+    cr1.font.color.rgb = RGB_WHITE
+
+    cp2 = cc.add_paragraph()
+    cp2.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    cp2.paragraph_format.space_after = Pt(0)
+    cr2 = cp2.add_run(
+        "Simpan panduan ini di komputer operator studio sebagai referensi harian.\n"
+        "Powered by QHIRAN Studio  ·  Hak Cipta Perangkat Lunak © 2026 QHIRAN Studio"
+    )
+    cr2.font.name = FONT_PRIMARY
+    cr2.font.size = Pt(8.8)
+    cr2.font.color.rgb = RGBColor(0xCB, 0xD5, 0xE1)
+
+    OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
+    doc.save(str(OUTPUT_PATH))
+    print(f"GENERATED_OK: {OUTPUT_PATH}")
+
+
+if __name__ == "__main__":
+    build_document()

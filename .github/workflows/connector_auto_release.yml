@@ -1,0 +1,135 @@
+name: Zero-Touch Connector Auto-Release Bot (ADR-003)
+
+on:
+  schedule:
+    # Cek & bangun konektor terbaru secara berkala setiap Senin 03:00 UTC (10:00 WIB)
+    - cron: "0 3 * * 1"
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - "crates/iot-tiktok/**"
+      - "crates/iot-connector-bin/**"
+      - "config/protocol_config.json"
+  workflow_dispatch:
+    inputs:
+      release_version:
+        description: "Versi SemVer konektor (kosongkan untuk memakai versi Cargo.toml + timestamp)"
+        required: false
+        default: ""
+      release_notes:
+        description: "Catatan singkat pembaruan untuk ditampilkan di aplikasi klien"
+        required: false
+        default: "Pembaruan rutin konektor TikTok LIVE dan konfigurasi protokol."
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-sign-publish-connector:
+    name: Build, Self-Check, Sign RSA-4096 & Publish Connector
+    runs-on: windows-latest
+
+    steps:
+      - name: 1. Checkout repository
+        uses: actions/checkout@v4
+
+      - name: 2. Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: 3. Restore Cargo cache
+        uses: Swatinem/rust-cache@v2
+
+      - name: 4. Run connector & security test gates
+        run: |
+          cargo test -p iot-tiktok
+          cargo test -p iot-connector-bin
+          cargo test -p iot-security
+
+      - name: 5. Build release sidecar binary & sign tool
+        run: |
+          cargo build --release -p iot-connector-bin --bin trinity-tiktok-connector
+          cargo build --release -p iot-security --bin trinity-sign-tool
+
+      - name: 6. Run mandatory --self-check smoke test on release sidecar
+        shell: pwsh
+        run: |
+          $out = & target\release\trinity-tiktok-connector.exe --self-check
+          if ($LASTEXITCODE -ne 0) { throw "Connector --self-check gagal!" }
+          Write-Host "Sidecar --self-check PASS: $out"
+
+      - name: 7. Sign sidecar + protocol_config.json with RSA-4096 & generate connector_release.json
+        id: sign_release
+        shell: pwsh
+        env:
+          CODESIGN_PFX_BASE64: ${{ secrets.CODESIGN_PFX_BASE64 }}
+          CODESIGN_PFX_PASSWORD: ${{ secrets.CODESIGN_PFX_PASSWORD }}
+          INPUT_VERSION: ${{ github.event.inputs.release_version }}
+          INPUT_NOTES: ${{ github.event.inputs.release_notes }}
+        run: |
+          if (-not $env:CODESIGN_PFX_BASE64 -or -not $env:CODESIGN_PFX_PASSWORD) {
+              Write-Host "[SKIP] CODESIGN_PFX_BASE64 / CODESIGN_PFX_PASSWORD belum dikonfigurasi di GitHub Secrets."
+              "signed=false" >> $env:GITHUB_OUTPUT
+              exit 0
+          }
+
+          $cargoToml = Get-Content "Cargo.toml" -Raw
+          $baseVer = ([regex]::Match($cargoToml, '(?m)^version\s*=\s*"([^"]+)"')).Groups[1].Value
+          $ver = if ($env:INPUT_VERSION) { $env:INPUT_VERSION } else { $baseVer }
+          $notes = if ($env:INPUT_NOTES) { $env:INPUT_NOTES } else { "Pembaruan otomatis konektor TikTok LIVE v$ver (Zero-Touch ADR-003)." }
+          $tag = "connector-v$ver"
+          $baseUrl = "https://github.com/${{ github.repository }}/releases/download/$tag"
+
+          New-Item -ItemType Directory -Path "connector-dist" -Force | Out-Null
+          Copy-Item "target\release\trinity-tiktok-connector.exe" "connector-dist\trinity-tiktok-connector.exe" -Force
+          Copy-Item "config\protocol_config.json" "connector-dist\protocol_config.json" -Force
+
+          try {
+              [System.IO.File]::WriteAllBytes("certs\ci_codesign.pfx", [System.Convert]::FromBase64String($env:CODESIGN_PFX_BASE64))
+
+              # 1. Authenticode pada sidecar .exe
+              ./scripts/sign_app.ps1 -PfxPath "certs\ci_codesign.pfx" -Password $env:CODESIGN_PFX_PASSWORD -ExePath "connector-dist\trinity-tiktok-connector.exe" -SignExeOnly
+
+              # 2. Tanda tangan RSA-4096 PKCS#1 v1.5 + SHA-256 untuk updater in-app
+              $connSig = (./scripts/sign_app.ps1 -PfxPath "certs\ci_codesign.pfx" -Password $env:CODESIGN_PFX_PASSWORD -SignFileToB64 "connector-dist\trinity-tiktok-connector.exe" | Select-Object -Last 1).Trim()
+              $cfgSig  = (./scripts/sign_app.ps1 -PfxPath "certs\ci_codesign.pfx" -Password $env:CODESIGN_PFX_PASSWORD -SignFileToB64 "connector-dist\protocol_config.json" | Select-Object -Last 1).Trim()
+
+              # 3. Bangun manifest resmi connector_release.json yang dibaca oleh iot-security::ConnectorUpdater
+              & target\release\trinity-sign-tool.exe build-connector-manifest `
+                  --version $ver `
+                  --notes $notes `
+                  --connector-file "connector-dist\trinity-tiktok-connector.exe" `
+                  --connector-url "$baseUrl/trinity-tiktok-connector.exe" `
+                  --connector-sig-b64 $connSig `
+                  --config-file "connector-dist\protocol_config.json" `
+                  --config-url "$baseUrl/protocol_config.json" `
+                  --config-sig-b64 $cfgSig `
+                  --out "connector-dist\connector_release.json"
+
+              if ($LASTEXITCODE -ne 0) { throw "Gagal menyusun connector_release.json" }
+
+              "signed=true" >> $env:GITHUB_OUTPUT
+              "tag=$tag" >> $env:GITHUB_OUTPUT
+              "version=$ver" >> $env:GITHUB_OUTPUT
+          } finally {
+              Remove-Item "certs\ci_codesign.pfx" -Force -ErrorAction SilentlyContinue
+          }
+
+      - name: 8. Publish signed connector release to GitHub Releases
+        if: steps.sign_release.outputs.signed == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.sign_release.outputs.tag }}
+          name: "Trinity TikTok LIVE Connector v${{ steps.sign_release.outputs.version }}"
+          make_latest: true
+          files: |
+            connector-dist/trinity-tiktok-connector.exe
+            connector-dist/protocol_config.json
+            connector-dist/connector_release.json
+          body: |
+            Rilis otomatis konektor TikTok LIVE bertanda tangan **RSA-4096 + SHA-256** oleh **QHIRAN Studio** (Zero-Touch Updater ADR-003).
+            Klien cukup menekan **Periksa Pembaruan -> Perbarui Sekarang** pada halaman Pengaturan aplikasi tanpa perlu install ulang.

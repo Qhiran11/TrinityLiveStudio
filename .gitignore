@@ -1,0 +1,31 @@
+# Rust / Cargo build artifacts & release bundles
+/target/
+/dist/
+**/*.rs.bk
+*.pdb
+
+# Secret Code Signing Private Keys (WAJIB DILINDUNGI - JANGAN PERNAH COMMIT!)
+certs/*.pfx
+certs/*.p12
+certs/*.key
+certs/*.pem
+!certs/qhiran_codesign.cer
+
+# Local runtime & user data overrides
+.tiktok_libs/
+connectors/
+/protocol_config.json
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# IDE & OS temporary files
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log

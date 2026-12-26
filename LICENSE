@@ -1,0 +1,36 @@
+TRINITY LIVE STUDIO — COMMERCIAL CLIENT USAGE LICENSE & CORE IP NOTICE
+======================================================================
+
+Copyright (c) 2026 Muh. Qhiran. N (QHIRAN Studio). All rights reserved.
+
+1. CORE INTELLECTUAL PROPERTY OWNERSHIP
+   All core source code, software architecture, cryptographic signing
+   infrastructure, ESP32 FreeRTOS firmware, and technical documentation
+   in this project are the exclusive intellectual property of:
+     Original Creator & Lead Architect : Muh. Qhiran. N (QHIRAN Studio)
+
+2. CLIENT USAGE GRANT (CUSTOM-BRANDED EDITION)
+   This custom-branded build ("Trinity Live Studio") is licensed to
+   Trinity Entertainment Agency under a non-exclusive commercial usage
+   license for operational live-broadcast studio use on authorized devices.
+
+3. PERMITTED & RESTRICTED ACTIONS
+   - Permitted: Installing and running the signed executable and bundled
+     ESP32 firmware across authorized studio computers for live interactive
+     broadcasts, plus receiving official signed connector updates.
+   - Restricted without prior written consent from QHIRAN Studio:
+       (a) Removing, altering, or obscuring developer attribution, About &
+           License dialogs, Windows PE version metadata, or RSA-4096 /
+           Authenticode digital signatures;
+       (b) Reselling, sublicensing, or redistributing the source code or
+           compiled binaries as a competing commercial product.
+
+4. TRADEMARK SEPARATION
+   "Trinity Entertainment Agency" and its custom studio brand assets belong
+   exclusively to the client and are embedded in this edition solely at the
+   client's request.
+
+5. WARRANTY DISCLAIMER
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED. OPERATORS REMAIN RESPONSIBLE FOR ELECTRICAL SAFETY WHEN DRIVING
+   EXTERNAL 12V RELAYS, SOLENOIDS, OR PHYSICAL ACTUATORS.

@@ -1,0 +1,36 @@
+[package]
+name = "iot-tiktok"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "100% Pure Rust TikTok LIVE Webcast provider (HTTP discovery, EulerStream handshake, WebSocket gzip + minimal Prost v3)"
+
+[lints]
+workspace = true
+
+[dependencies]
+async-trait.workspace = true
+bytes.workspace = true
+flate2.workspace = true
+futures-util.workspace = true
+http.workspace = true
+prost.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-tungstenite.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+tracing-subscriber.workspace = true
+wiremock.workspace = true
+
+[[example]]
+name = "tiktok_probe"
+path = "examples/tiktok_probe.rs"

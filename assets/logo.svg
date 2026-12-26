@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <!-- Obsidian Studio Background -->
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#111827"/>
+      <stop offset="55%" stop-color="#0B0F17"/>
+      <stop offset="100%" stop-color="#070A10"/>
+    </linearGradient>
+
+    <!-- Subtle Rim Border -->
+    <linearGradient id="rimGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00E5D4" stop-opacity="0.55"/>
+      <stop offset="50%" stop-color="#334155" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#FF2A6D" stop-opacity="0.55"/>
+    </linearGradient>
+
+    <!-- Ambient Studio Glows -->
+    <radialGradient id="cyanGlow" cx="34%" cy="38%" r="42%">
+      <stop offset="0%" stop-color="#00E5D4" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#00E5D4" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="coralGlow" cx="68%" cy="62%" r="44%">
+      <stop offset="0%" stop-color="#FF2A6D" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#FF2A6D" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Pillar 1: Electric Cyan Ribbon (Live Stream Feed) -->
+    <linearGradient id="pillarCyan" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#5CF9ED"/>
+      <stop offset="55%" stop-color="#00E5D4"/>
+      <stop offset="100%" stop-color="#0EA5E9"/>
+    </linearGradient>
+
+    <!-- Pillar 2: Vibrant Coral-Magenta Ribbon (Entertainment & Audience) -->
+    <linearGradient id="pillarCoral" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF6B9D"/>
+      <stop offset="50%" stop-color="#FF2A6D"/>
+      <stop offset="100%" stop-color="#E11D48"/>
+    </linearGradient>
+
+    <!-- Pillar 3: Brushed Platinum Silver Ribbon (Studio Control Engineering) -->
+    <linearGradient id="pillarSilver" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F8FAFC"/>
+      <stop offset="50%" stop-color="#CBD5E1"/>
+      <stop offset="100%" stop-color="#64748B"/>
+    </linearGradient>
+
+    <!-- Broadcast Wave Gradient -->
+    <linearGradient id="waveGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#00E5D4"/>
+      <stop offset="50%" stop-color="#E2E8F0"/>
+      <stop offset="100%" stop-color="#FF2A6D"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Squircle Container -->
+  <rect x="28" y="28" width="968" height="968" rx="220" ry="220" fill="url(#bgGrad)" stroke="url(#rimGrad)" stroke-width="6"/>
+  <rect x="44" y="44" width="936" height="936" rx="206" ry="206" fill="none" stroke="#FFFFFF" stroke-opacity="0.04" stroke-width="2"/>
+
+  <!-- Subtle Studio Lighting -->
+  <rect x="28" y="28" width="968" height="968" rx="220" ry="220" fill="url(#cyanGlow)"/>
+  <rect x="28" y="28" width="968" height="968" rx="220" ry="220" fill="url(#coralGlow)"/>
+
+  <!-- Subtle Orbital Studio Ring -->
+  <circle cx="496" cy="512" r="338" fill="none" stroke="#94A3B8" stroke-opacity="0.10" stroke-width="3"/>
+
+  <!-- Minimalist Broadcast Signal Arcs (Right Side) -->
+  <path d="M 738 380 A 185 185 0 0 1 738 644" fill="none" stroke="url(#waveGrad)" stroke-width="18" stroke-linecap="round" stroke-opacity="0.72"/>
+  <path d="M 800 322 A 262 262 0 0 1 800 702" fill="none" stroke="url(#waveGrad)" stroke-width="14" stroke-linecap="round" stroke-opacity="0.38"/>
+
+  <!-- Trinity Interlocking Prism Triad (Forms a Precision Live Play Silhouette) -->
+  <!-- Pillar 1: Left Vertical Spine (Cyan) -->
+  <polygon points="304,254 390,304 390,720 304,770" fill="url(#pillarCyan)"/>
+
+  <!-- Pillar 2: Top Diagonal Facet (Coral-Magenta) -->
+  <polygon points="348,228 730,450 644,500 348,328" fill="url(#pillarCoral)"/>
+
+  <!-- Pillar 3: Bottom Diagonal Facet (Brushed Platinum) -->
+  <polygon points="644,524 730,574 348,796 348,696" fill="url(#pillarSilver)"/>
+
+  <!-- Precision Center Play Core Accent -->
+  <polygon points="444,416 592,512 444,608" fill="#F8FAFC" fill-opacity="0.92"/>
+  <polygon points="444,416 592,512 444,512" fill="#FFFFFF" fill-opacity="0.25"/>
+
+  <!-- Minimalist Precision Control Node Dots (3 Pillars) -->
+  <circle cx="304" cy="254" r="10" fill="#5CF9ED"/>
+  <circle cx="730" cy="512" r="11" fill="#FF2A6D"/>
+  <circle cx="304" cy="770" r="10" fill="#E2E8F0"/>
+</svg>

@@ -1,0 +1,27 @@
+[package]
+name = "iot-connector-bin"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Sidecar TikTok LIVE connector binary (NDJSON over stdin/stdout) yang dapat di-hot-upgrade mandiri sesuai ADR-003"
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "trinity-tiktok-connector"
+path = "src/main.rs"
+
+[dependencies]
+iot-tiktok = { path = "../iot-tiktok" }
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[target.'cfg(windows)'.build-dependencies]
+winresource.workspace = true

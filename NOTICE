@@ -1,0 +1,16 @@
+Trinity Live Studio — Rust Edition (Engineered by QHIRAN)
+=========================================================
+
+Original Creator & Copyright Holder:
+  Muh. Qhiran. N (QHIRAN Studio)
+  Copyright (c) 2026 Muh. Qhiran. N (QHIRAN Studio)
+
+Licensed Client Edition:
+  Trinity Entertainment Agency — Live Interactive Studio
+
+Third-Party Open-Source Components:
+  This application is compiled in Pure Rust and links open-source crates
+  licensed under MIT, Apache-2.0, MPL-2.0, Zlib, or BSD licenses (including
+  eframe/egui, tokio, tokio-tungstenite, reqwest, prost, flate2, rusqlite,
+  serialport, mdns-sd, rsa, x509-parser, sha2, rfd, and image).
+  Full crate metadata is recorded in Cargo.lock.
