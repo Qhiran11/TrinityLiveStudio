@@ -2,12 +2,14 @@
 //! serta laporan gabungan verifikasi keaslian aplikasi.
 
 use std::path::Path;
-use std::process::Command;
 
 use serde::{Deserialize, Serialize};
 
-use crate::manifest::{verify_author_manifest, ManifestVerificationResult};
-use crate::x509_rsa::sha256_file;
+use crate::manifest::{
+    verify_author_manifest, ManifestStatus, ManifestVerificationResult, DEFAULT_CREATOR,
+    DEFAULT_ORGANIZATION,
+};
+use crate::x509_rsa::{extract_rsa_public_key_from_der, sha256_file};
 
 /// Status hasil verifikasi Windows PE Authenticode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -115,6 +117,7 @@ pub fn verify_pe_authenticode(exe_path: Option<&Path>) -> AuthenticodeReport {
 #[cfg(target_os = "windows")]
 fn query_windows_authenticode(target: &Path, exe_sha256: String) -> AuthenticodeReport {
     use std::os::windows::process::CommandExt;
+    use std::process::Command;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
     let ps_script = concat!(
@@ -244,6 +247,93 @@ pub fn verify_application_signature(
 ) -> ApplicationSignatureReport {
     let manifest = verify_author_manifest(cer_path, manifest_path, root_dir.is_some(), root_dir);
     let authenticode = verify_pe_authenticode(exe_path);
+    let overall_valid = manifest.valid && authenticode.status != AuthenticodeStatus::Tampered;
+    ApplicationSignatureReport {
+        overall_valid,
+        manifest,
+        authenticode,
+    }
+}
+
+/// Verifikasi gabungan dengan dukungan penuh mode **Single-EXE Mandiri** (tanpa folder `certs/` di sebelah `.exe`).
+///
+/// Jika `cer_path` & `manifest_path` ada di disk, verifikasi penuh manifest RSA-4096 + hash berkas dijalankan.
+/// Jika aplikasi dijalankan sebagai satu berkas `.exe` mandiri, sertifikat publik yang tertanam di biner
+/// (`embedded_cer_der`) dicocokkan langsung terhadap tanda tangan Windows PE Authenticode.
+pub fn verify_application_signature_with_embedded_cer(
+    embedded_cer_der: &[u8],
+    cer_path: &Path,
+    manifest_path: &Path,
+    root_dir: Option<&Path>,
+    exe_path: Option<&Path>,
+) -> ApplicationSignatureReport {
+    if cer_path.is_file() && manifest_path.is_file() {
+        return verify_application_signature(cer_path, manifest_path, root_dir, exe_path);
+    }
+
+    let authenticode = verify_pe_authenticode(exe_path);
+    let Ok(cert_info) = extract_rsa_public_key_from_der(embedded_cer_der) else {
+        return verify_application_signature(cer_path, manifest_path, root_dir, exe_path);
+    };
+
+    let pe_signed_intact = matches!(
+        authenticode.status,
+        AuthenticodeStatus::Valid | AuthenticodeStatus::SelfSignedIntact
+    );
+    let thumbprint_matches = !authenticode.thumbprint_sha1.is_empty()
+        && authenticode
+            .thumbprint_sha1
+            .eq_ignore_ascii_case(&cert_info.thumbprint_sha1);
+
+    let (valid, status, message) = if authenticode.status == AuthenticodeStatus::Tampered {
+        (
+            false,
+            ManifestStatus::InvalidSignature,
+            "PERINGATAN: Integritas biner .exe rusak (HashMismatch) setelah ditandatangani!"
+                .to_string(),
+        )
+    } else if pe_signed_intact && thumbprint_matches {
+        (
+            true,
+            ManifestStatus::Valid,
+            format!(
+                "Terverifikasi Asli (Mode Single-EXE Mandiri): Tanda tangan biner cocok 100% dengan sertifikat RSA-{} QHIRAN Studio.",
+                cert_info.key_bits
+            ),
+        )
+    } else if pe_signed_intact && !thumbprint_matches {
+        (
+            false,
+            ManifestStatus::ThumbprintMismatch,
+            "PERINGATAN: Sidik jari penandatangan .exe tidak cocok dengan sertifikat resmi QHIRAN Studio!"
+                .to_string(),
+        )
+    } else {
+        (
+            false,
+            ManifestStatus::Missing,
+            "Mode Single-EXE: Sertifikat publik QHIRAN tertanam valid, namun biner .exe belum ditandatangani Authenticode."
+                .to_string(),
+        )
+    };
+
+    let manifest = ManifestVerificationResult {
+        valid,
+        status,
+        message,
+        creator: DEFAULT_CREATOR.to_string(),
+        organization: DEFAULT_ORGANIZATION.to_string(),
+        app_name: "Trinity Live Studio (Engineered by QHIRAN)".to_string(),
+        app_version: env!("CARGO_PKG_VERSION").to_string(),
+        key_bits: Some(cert_info.key_bits),
+        cert_thumbprint_sha256: Some(cert_info.thumbprint_sha256),
+        cert_thumbprint_sha1: Some(cert_info.thumbprint_sha1),
+        signed_at_utc: None,
+        algorithm: Some(format!("RSA-{}-PKCS1-v1_5-SHA256", cert_info.key_bits)),
+        signed_files_count: 0,
+        tampered_files: Vec::new(),
+    };
+
     let overall_valid = manifest.valid && authenticode.status != AuthenticodeStatus::Tampered;
     ApplicationSignatureReport {
         overall_valid,

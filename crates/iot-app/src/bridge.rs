@@ -21,8 +21,9 @@ use iot_esp32::{
     LineEnding, SerialClientConfig, TransportStatusSnapshot, WifiClientConfig, WifiNetworkInfo,
 };
 use iot_security::{
-    verify_application_signature, ApplicationSignatureReport, ConnectorReleaseManifest,
-    ConnectorStoragePaths, ConnectorUpdater, UpdateCheckResult, UpdateInstallReport,
+    verify_application_signature_with_embedded_cer, ApplicationSignatureReport,
+    ConnectorReleaseManifest, ConnectorStoragePaths, ConnectorUpdater, UpdateCheckResult,
+    UpdateInstallReport,
 };
 use iot_tiktok::{NativeWebcastProvider, ProtocolConfig, TikTokEvent, TikTokLiveProvider};
 use tokio::runtime::Runtime;
@@ -1121,7 +1122,13 @@ async fn run_coordinator(
                         let base = resolve_app_base_dir();
                         let cer = base.join("certs").join("qhiran_codesign.cer");
                         let manifest = base.join("certs").join("author_signature.json");
-                        verify_application_signature(&cer, &manifest, Some(&base), None)
+                        verify_application_signature_with_embedded_cer(
+                            EMBEDDED_QHIRAN_CER,
+                            &cer,
+                            &manifest,
+                            Some(&base),
+                            None,
+                        )
                     })
                     .await;
                     if let Ok(rep) = report {

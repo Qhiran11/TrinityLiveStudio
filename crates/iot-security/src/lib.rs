@@ -16,8 +16,8 @@ pub mod updater;
 pub mod x509_rsa;
 
 pub use authenticode::{
-    verify_application_signature, verify_pe_authenticode, ApplicationSignatureReport,
-    AuthenticodeReport, AuthenticodeStatus,
+    verify_application_signature, verify_application_signature_with_embedded_cer,
+    verify_pe_authenticode, ApplicationSignatureReport, AuthenticodeReport, AuthenticodeStatus,
 };
 pub use error::SecurityError;
 pub use manifest::{

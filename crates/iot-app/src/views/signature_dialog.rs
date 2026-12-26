@@ -74,6 +74,7 @@ pub fn show(ctx: &egui::Context, state: &mut AppState) {
             // 2. Windows PE Authenticode
             let pe_color = match report.authenticode.status {
                 AuthenticodeStatus::Valid => STATUS_OK,
+                AuthenticodeStatus::SelfSignedIntact if report.overall_valid => STATUS_OK,
                 AuthenticodeStatus::SelfSignedIntact | AuthenticodeStatus::Unsigned => STATUS_WARN,
                 AuthenticodeStatus::Tampered => STATUS_ERR,
                 _ => TEXT_SECONDARY,
