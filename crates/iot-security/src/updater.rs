@@ -172,9 +172,56 @@ impl ConnectorUpdater {
             .http
             .get(&self.release_manifest_url)
             .send()
-            .await?
-            .error_for_status()?;
-        let manifest: ConnectorReleaseManifest = resp.json().await?;
+            .await
+            .map_err(|e| {
+                SecurityError::UpdateFailed(format!(
+                    "Tidak dapat terhubung ke server pembaruan. Periksa koneksi internet Anda ({e})."
+                ))
+            })?;
+
+        let status = resp.status();
+        if status == reqwest::StatusCode::NOT_FOUND {
+            return Ok(UpdateCheckResult {
+                current_version: current_version.to_string(),
+                latest_version: current_version.to_string(),
+                update_available: false,
+                release_notes:
+                    "Belum ada paket pembaruan konektor tambahan di server rilis — Anda sudah memakai konektor bawaan terbaru."
+                        .to_string(),
+                manifest: ConnectorReleaseManifest {
+                    schema_version: 1,
+                    version: current_version.to_string(),
+                    release_notes: String::new(),
+                    published_at_utc: String::new(),
+                    connector_url: None,
+                    connector_sha256: None,
+                    connector_sig_b64: None,
+                    protocol_config_url: None,
+                    protocol_config_sha256: None,
+                    protocol_config_sig_b64: None,
+                },
+            });
+        }
+        if status == reqwest::StatusCode::FORBIDDEN
+            || status == reqwest::StatusCode::TOO_MANY_REQUESTS
+        {
+            return Err(SecurityError::UpdateFailed(
+                "Server rilis sedang membatasi permintaan sementara (rate-limit). Coba lagi beberapa saat lagi."
+                    .to_string(),
+            ));
+        }
+        if !status.is_success() {
+            return Err(SecurityError::UpdateFailed(format!(
+                "Server pembaruan mengembalikan status HTTP {} — coba lagi nanti.",
+                status.as_u16()
+            )));
+        }
+
+        let manifest: ConnectorReleaseManifest = resp.json().await.map_err(|e| {
+            SecurityError::UpdateFailed(format!(
+                "Format manifest pembaruan dari server tidak valid: {e}"
+            ))
+        })?;
 
         let update_available = is_newer_version(current_version, &manifest.version);
         Ok(UpdateCheckResult {

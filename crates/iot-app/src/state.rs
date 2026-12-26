@@ -307,6 +307,7 @@ pub struct AppState {
     pub update_installing: bool,
     pub update_check_result: Option<UpdateCheckResult>,
     pub update_status_text: String,
+    pub update_status_is_error: bool,
 }
 
 impl AppState {

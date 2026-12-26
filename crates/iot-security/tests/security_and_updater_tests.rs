@@ -407,3 +407,38 @@ async fn connector_updater_verifies_rsa_sha256_installs_rolls_back_and_resets(
 
     Ok(())
 }
+
+#[tokio::test]
+async fn connector_updater_handles_404_no_release_yet_gracefully(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut rng = rand::thread_rng();
+    let priv_key = RsaPrivateKey::new(&mut rng, 2048)?;
+    let cer_der = build_ephemeral_x509_der(&priv_key.to_public_key())?;
+
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/missing_release.json"))
+        .respond_with(ResponseTemplate::new(404))
+        .mount(&server)
+        .await;
+
+    let tmp = tempdir()?;
+    let paths = ConnectorStoragePaths::from_base_dir(tmp.path().to_path_buf());
+    let updater = ConnectorUpdater::new(
+        paths,
+        &cer_der,
+        format!("{}/missing_release.json", server.uri()),
+    )?;
+
+    let check = updater.check_for_update("3.0.0").await?;
+    assert!(!check.update_available);
+    assert_eq!(check.current_version, "3.0.0");
+    assert_eq!(check.latest_version, "3.0.0");
+    assert!(
+        check.release_notes.contains("Belum ada paket pembaruan"),
+        "Pesan 404 harus ramah pengguna: {}",
+        check.release_notes
+    );
+
+    Ok(())
+}

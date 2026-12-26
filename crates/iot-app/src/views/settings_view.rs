@@ -6,8 +6,8 @@ use eframe::egui::{self, RichText, ScrollArea};
 use crate::bridge::UiCommand;
 use crate::state::AppState;
 use crate::theme::{
-    primary_button, subtle_button, surface_card, BRAND_CYAN, STATUS_OK, TEXT_MUTED, TEXT_PRIMARY,
-    TEXT_SECONDARY,
+    primary_button, subtle_button, surface_card, BRAND_CYAN, STATUS_OK, STATUS_WARN, TEXT_MUTED,
+    TEXT_PRIMARY, TEXT_SECONDARY,
 };
 
 pub fn show(ui: &mut egui::Ui, state: &mut AppState) {
@@ -186,7 +186,14 @@ fn show_connector_updater_card(ui: &mut egui::Ui, state: &mut AppState) {
         ui.add_space(6.0);
 
         if !state.update_status_text.is_empty() {
-            ui.label(RichText::new(&state.update_status_text).color(BRAND_CYAN));
+            let status_color = if state.update_status_is_error {
+                STATUS_WARN
+            } else if state.update_checking || state.update_installing {
+                BRAND_CYAN
+            } else {
+                STATUS_OK
+            };
+            ui.label(RichText::new(&state.update_status_text).color(status_color));
         }
 
         if let Some(check) = state.update_check_result.clone() {
@@ -206,16 +213,13 @@ fn show_connector_updater_card(ui: &mut egui::Ui, state: &mut AppState) {
                     .clicked()
                 {
                     state.update_installing = true;
+                    state.update_status_is_error = false;
                     state.update_status_text =
                         "Mengunduh & memverifikasi keaslian paket...".to_string();
                     state
                         .bridge
                         .send(UiCommand::InstallConnectorUpdate(Box::new(check.manifest)));
                 }
-            } else {
-                ui.label(
-                    RichText::new("Konektor Anda sudah versi paling mutakhir.").color(STATUS_OK),
-                );
             }
         }
 
@@ -226,6 +230,7 @@ fn show_connector_updater_card(ui: &mut egui::Ui, state: &mut AppState) {
                 .clicked()
             {
                 state.update_checking = true;
+                state.update_status_is_error = false;
                 state.update_status_text = "Memeriksa rilis pembaruan konektor...".to_string();
                 state.bridge.send(UiCommand::CheckConnectorUpdate);
             }

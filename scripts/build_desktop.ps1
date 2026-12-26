@@ -82,6 +82,11 @@ $bundleName = "TrinityLiveStudio-v$appVersion-win64"
 $bundleDir = Join-Path "dist" $bundleName
 $zipPath = Join-Path "dist" "$bundleName.zip"
 
+$runningProc = Get-Process -Name "Trinity Live Studio" -ErrorAction SilentlyContinue
+if ($runningProc) {
+    throw "Trinity Live Studio.exe sedang berjalan (PID: $($runningProc.Id -join ', ')). Tutup aplikasi terlebih dahulu lalu jalankan ulang skrip ini."
+}
+
 Remove-Item -Recurse -Force $bundleDir -ErrorAction SilentlyContinue
 Remove-Item -Force $zipPath -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Path $bundleDir -Force | Out-Null

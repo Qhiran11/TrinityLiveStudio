@@ -145,6 +145,7 @@ impl TrinityStudioApp {
             update_installing: false,
             update_check_result: None,
             update_status_text: String::new(),
+            update_status_is_error: false,
         };
 
         if auto_detect_startup && !auto_detect_targets.is_empty() {
@@ -290,15 +291,20 @@ impl TrinityStudioApp {
                     self.state.update_checking = false;
                     match res {
                         Ok(check) => {
+                            self.state.update_status_is_error = false;
                             self.state.update_status_text = if check.update_available {
                                 format!("Pembaruan v{} tersedia.", check.latest_version)
+                            } else if !check.release_notes.is_empty() {
+                                check.release_notes.clone()
                             } else {
-                                "Konektor sudah versi terbaru.".to_string()
+                                "Konektor Anda sudah versi paling mutakhir.".to_string()
                             };
                             self.state.update_check_result = Some(check);
                         }
                         Err(err) => {
-                            self.state.update_status_text = format!("Gagal cek pembaruan: {err}");
+                            self.state.update_status_is_error = true;
+                            self.state.update_check_result = None;
+                            self.state.update_status_text = err;
                         }
                     }
                 }
@@ -306,16 +312,19 @@ impl TrinityStudioApp {
                     self.state.update_installing = false;
                     match res {
                         Ok(rep) => {
+                            self.state.update_status_is_error = false;
                             self.state.update_status_text = rep.message.clone();
                             self.state.push_toast(false, rep.message);
                         }
                         Err(err) => {
+                            self.state.update_status_is_error = true;
                             self.state.update_status_text = format!("Pembaruan dibatalkan: {err}");
                             self.state.push_toast(true, err);
                         }
                     }
                 }
                 UiEvent::UpdateStatusMessage(msg) => {
+                    self.state.update_status_is_error = false;
                     self.state.update_status_text = msg.clone();
                     self.state.push_toast(false, msg);
                 }

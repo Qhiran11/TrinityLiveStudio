@@ -33,7 +33,15 @@ use tokio_util::sync::CancellationToken;
 pub const EMBEDDED_QHIRAN_CER: &[u8] = include_bytes!("../../../certs/qhiran_codesign.cer");
 
 pub const DEFAULT_RELEASE_MANIFEST_URL: &str =
-    "https://github.com/Qhiran/TrinityLiveStudio/releases/latest/download/connector_release.json";
+    "https://github.com/Qhiran11/TrinityLiveStudio/releases/latest/download/connector_release.json";
+
+fn resolve_release_manifest_url() -> String {
+    std::env::var("TRINITY_UPDATE_URL")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| DEFAULT_RELEASE_MANIFEST_URL.to_string())
+}
 
 /// Kategori warna baris log pada Live Monitor Console.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1126,10 +1134,11 @@ async fn run_coordinator(
                 let ev_tx_c = ev_tx.clone();
                 let ctx_c = ctx.clone();
                 tokio::spawn(async move {
+                    let manifest_url = resolve_release_manifest_url();
                     let res = match ConnectorUpdater::new(
                         ConnectorStoragePaths::default_os(),
                         EMBEDDED_QHIRAN_CER,
-                        DEFAULT_RELEASE_MANIFEST_URL,
+                        manifest_url,
                     ) {
                         Ok(upd) => {
                             let current = upd.installed_state().map_or_else(
@@ -1150,10 +1159,11 @@ async fn run_coordinator(
                 let ev_tx_c = ev_tx.clone();
                 let ctx_c = ctx.clone();
                 tokio::spawn(async move {
+                    let manifest_url = resolve_release_manifest_url();
                     let res = match ConnectorUpdater::new(
                         ConnectorStoragePaths::default_os(),
                         EMBEDDED_QHIRAN_CER,
-                        DEFAULT_RELEASE_MANIFEST_URL,
+                        manifest_url,
                     ) {
                         Ok(upd) => upd
                             .download_and_install(&manifest, true)
@@ -1169,7 +1179,7 @@ async fn run_coordinator(
                 let msg = match ConnectorUpdater::new(
                     ConnectorStoragePaths::default_os(),
                     EMBEDDED_QHIRAN_CER,
-                    DEFAULT_RELEASE_MANIFEST_URL,
+                    resolve_release_manifest_url(),
                 )
                 .and_then(|u| u.rollback())
                 {
@@ -1186,7 +1196,7 @@ async fn run_coordinator(
                 let msg = match ConnectorUpdater::new(
                     ConnectorStoragePaths::default_os(),
                     EMBEDDED_QHIRAN_CER,
-                    DEFAULT_RELEASE_MANIFEST_URL,
+                    resolve_release_manifest_url(),
                 )
                 .and_then(|u| u.reset_to_bundled())
                 {

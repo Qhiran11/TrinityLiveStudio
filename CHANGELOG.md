@@ -84,3 +84,8 @@ Seluruh perubahan penting pada proyek **Trinity Live Studio — Rust Edition *(E
 - Menyusun 2 pipeline otomatisasi GitHub Actions: `.github/workflows/ci_pipeline.yml` (Quality Gate Linux+Windows, Release Build & GitHub Release) serta `.github/workflows/connector_auto_release.yml` (**Zero-Touch Connector Auto-Bot ADR-003**).
 - Memverifikasi kompilasi rilis produksi Windows (`dist/TrinityLiveStudio-v3.0.0-win64.zip` = **8,07 MB**, `Trinity Live Studio.exe` = **11,09 MB**, `trinity-tiktok-connector.exe` = **3,75 MB**, `--self-check` PASS, PE `VS_VERSION_INFO` terverifikasi).
 - Menerbitkan **Buku Panduan Pengguna Resmi Klien — Edisi 2.0 (Rilis Final Studio)** (`docs/client/Trinity_Live_Studio_User_Guide.docx`, 14 halaman rapi tanpa halaman kosong, lolos `SENSITIVE_AUDIT: CLEAN_ZERO_LEAKS`, dibundel langsung di dalam arsip rilis Windows).
+
+### Fixed
+- Membersihkan korupsi byte UTF-16LE (`\x00`) di akhir `README.md` menjadi UTF-8 murni serta menyempurnakan tampilan halaman depan repositori GitHub `Qhiran11/TrinityLiveStudio`.
+- Memperbaiki URL manifest rilis konektor di `crates/iot-app/src/bridge.rs` ke `https://github.com/Qhiran11/TrinityLiveStudio/releases/latest/download/connector_release.json` (+ dukungan env override `TRINITY_UPDATE_URL`).
+- Menangani respons HTTP `404 Not Found` (saat belum ada paket rilis konektor di GitHub Releases) dan error koneksi secara ramah di `crates/iot-security/src/updater.rs` serta warna status akurat di `settings_view.rs` (+ test baru `connector_updater_handles_404_no_release_yet_gracefully`, total **47/47 tests PASS**).
