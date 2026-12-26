@@ -479,3 +479,116 @@ async fn full_end_to_end_discovery_handshake_websocket_ack_and_events(
 
     Ok(())
 }
+
+#[tokio::test]
+async fn ws_connect_falls_back_cleanly_when_server_omits_subprotocol_header(
+) -> Result<(), Box<dyn std::error::Error>> {
+    // Simulasi perilaku nyata server TikTok Webcast: menerima upgrade 101 TANPA Sec-WebSocket-Protocol.
+    let ws_listener = TcpListener::bind("127.0.0.1:0").await?;
+    let ws_addr = ws_listener.local_addr()?;
+    let ws_url = format!("ws://{ws_addr}/webcast/im/push/v2/");
+
+    let ws_task: tokio::task::JoinHandle<Result<(), String>> = tokio::spawn(async move {
+        // Koneksi pertama (dengan echo-protocol) akan dibatalkan client setelah 101 tanpa subprotocol,
+        // lalu client langsung mencoba ulang koneksi kedua tanpa header subprotocol.
+        for attempt in 0..2 {
+            let (stream, _) = ws_listener
+                .accept()
+                .await
+                .map_err(|e| format!("accept {attempt} failed: {e}"))?;
+            let Ok(mut ws) = tokio_tungstenite::accept_async(stream).await else {
+                continue;
+            };
+            let Some(Ok(_enter)) = ws.next().await else {
+                continue;
+            };
+
+            let end_batch = ProtoMessageFetchResult {
+                messages: vec![BaseProtoMessage {
+                    method: "WebcastControlMessage".to_string(),
+                    payload: WebcastControlMessage {
+                        common: None,
+                        action: 3,
+                    }
+                    .encode_to_vec(),
+                    msg_id: 99,
+                    msg_type: 1,
+                }],
+                ..ProtoMessageFetchResult::default()
+            };
+            let push = WebcastPushFrame {
+                log_id: 77,
+                payload_type: "msg".to_string(),
+                payload: end_batch.encode_to_vec(),
+                ..WebcastPushFrame::default()
+            };
+            let _ = ws
+                .send(WsMessage::Binary(push.encode_to_vec().into()))
+                .await;
+            return Ok(());
+        }
+        Err("client tidak berhasil terhubung setelah fallback".to_string())
+    });
+
+    let http_server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/@real_tik/live"))
+        .respond_with(ResponseTemplate::new(200).set_body_string(
+            r#"<html><script id="SIGI_STATE" type="application/json">{"LiveRoom":{"liveRoomUserInfo":{"user":{"uniqueId":"real_tik","roomId":"888001","status":2}}}}</script></html>"#,
+        ))
+        .mount(&http_server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/webcast/room/check_alive/"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "data": [{ "alive": true }]
+        })))
+        .mount(&http_server)
+        .await;
+
+    let mut route_params = HashMap::new();
+    route_params.insert("cursor".to_string(), "c1".to_string());
+    let initial_fetch = ProtoMessageFetchResult {
+        cursor: "c1".to_string(),
+        push_server: ws_url,
+        route_params,
+        is_first: true,
+        ..ProtoMessageFetchResult::default()
+    };
+    Mock::given(method("GET"))
+        .and(path("/webcast/fetch"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .insert_header("X-Set-TT-Cookie", "ttwid=mock_ttwid; Path=/")
+                .set_body_bytes(initial_fetch.encode_to_vec()),
+        )
+        .mount(&http_server)
+        .await;
+
+    // Paksa ws_subprotocol = "echo-protocol" untuk menguji fallback otomatis!
+    let mut cfg = mock_config(&http_server.uri());
+    cfg.ws_subprotocol = "echo-protocol".to_string();
+
+    let provider = NativeWebcastProvider::new(cfg)?;
+    let (tx, mut rx) = mpsc::channel(16);
+    provider
+        .connect("@real_tik", tx, CancellationToken::new())
+        .await?;
+
+    let mut saw_connected = false;
+    let mut saw_ended = false;
+    while let Some(ev) = rx.recv().await {
+        match ev {
+            TikTokEvent::Connected {
+                room_id: 888_001, ..
+            } => saw_connected = true,
+            TikTokEvent::StreamEnded => saw_ended = true,
+            _ => {}
+        }
+    }
+
+    ws_task.await??;
+    assert!(saw_connected, "Harus menerima Connected setelah fallback");
+    assert!(saw_ended, "Harus menerima StreamEnded setelah fallback");
+    Ok(())
+}

@@ -8,14 +8,14 @@
     <img src="https://img.shields.io/badge/Version-v3.0.0-00E5D4?style=flat-square" alt="Version v3.0.0" />
     <img src="https://img.shields.io/badge/Rust-100%25%20Pure%20Rust-DEA584?style=flat-square&logo=rust" alt="100% Pure Rust" />
     <img src="https://img.shields.io/badge/Platform-Windows%20x64-0078D4?style=flat-square&logo=windows" alt="Windows x64" />
-    <img src="https://img.shields.io/badge/Tests-47%2F47%20PASS-10B981?style=flat-square" alt="Tests Passing" />
+    <img src="https://img.shields.io/badge/Tests-48%2F48%20PASS-10B981?style=flat-square" alt="Tests Passing" />
     <img src="https://img.shields.io/badge/ESP32-Smart%20Hybrid%20FreeRTOS%20v3.0-E11D48?style=flat-square" alt="ESP32 FreeRTOS v3.0" />
   </p>
 </div>
 
 ---
 
-> **Status Proyek:** **Rilis Produksi `v3.0.0` SELESAI (Fase 0–7 · 100% Paritas 24/24)** — **47/47 automated tests PASS**, 0 warning (`clippy -D warnings`) · GUI Release **11,09 MB** · Sidecar **3,75 MB** · Bundel Portabel Windows **8,07 MB** · User Guide Klien **Edisi 2.0** (`CLEAN_ZERO_LEAKS`)  
+> **Status Proyek:** **Rilis Produksi `v3.0.0` SELESAI (Fase 0–7 · 100% Paritas 24/24)** — **48/48 automated tests PASS**, 0 warning (`clippy -D warnings`) · GUI Release **11,09 MB** · Sidecar **3,75 MB** · Bundel Portabel Windows **8,07 MB** · User Guide Klien **Edisi 2.0** (`CLEAN_ZERO_LEAKS`)  
 > **Edisi Klien:** **Trinity Entertainment Agency** — *Live Interactive Studio*  
 > **Pembuat & Pemilik Hak Cipta Kode Inti:** **Muh. Qhiran. N (QHIRAN Studio)**  
 > **Repositori Resmi:** [github.com/Qhiran11/TrinityLiveStudio](https://github.com/Qhiran11/TrinityLiveStudio)
@@ -38,7 +38,7 @@
 
 | Crate / Komponen | Peran Utama | Status | Automated Tests & Hasil Rilis |
 |---|---|---|---|
-| `crates/iot-tiktok` | Konektor TikTok LIVE **100% Pure Rust** (Discovery, EulerStream Handshake, WebSocket Protobuf, 6 Event) | **Selesai** | 10/10 PASS (7 unit + 3 mock e2e) |
+| `crates/iot-tiktok` | Konektor TikTok LIVE **100% Pure Rust** (Discovery, EulerStream Handshake, WebSocket Protobuf, 6 Event) | **Selesai** | 11/11 PASS (7 unit + 4 mock e2e) |
 | `crates/iot-core` | Domain Engine Murni (19 GPIO Aman, 16 Relay / 32 Rules, `GiftStreakTracker`, Rate Limiter, Presets, Config v2/v3, SQLite) | **Selesai** | 16/16 PASS (3 unit + 13 parity tests) |
 | `crates/iot-esp32` + `firmware/ArduinoTiktokLive` | Transport Smart Hybrid (`USB_DIRECT` / `WIFI_ONLY` / `HYBRID_FAILOVER`), Board Scanner, Heartbeat + Firmware FreeRTOS Dual-Core v3.0 | **Selesai** | 8/8 PASS (5 transport/failover + 3 firmware v3 integrity) |
 | `crates/iot-security` (`trinity-sign-tool`) + `crates/iot-connector-bin` | Verifikasi RSA-4096 + Windows Authenticode, Zero-Touch Signed Updater, CLI Penandatanganan & Sidecar NDJSON | **Selesai** | 9/9 PASS · Sidecar rilis **3,75 MB** (`--self-check` PASS) |
@@ -49,7 +49,7 @@
 ## Perintah Build, Pengujian & Rilis (Windows)
 
 ```powershell
-# 1. Quality Gate penuh (format, clippy strict -D warnings, dan 47 automated tests)
+# 1. Quality Gate penuh (format, clippy strict -D warnings, dan 48 automated tests)
 cargo fmt --all -- --check; cargo clippy --workspace --all-targets -- -D warnings; cargo test --workspace
 
 # 2. Build & kemas bundel rilis portabel Windows di dist\ (tanpa tanda tangan PFX)

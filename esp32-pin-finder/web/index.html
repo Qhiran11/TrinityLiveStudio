@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ESP32 Pin Finder — Interactive Relay Discovery Studio</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ================================================================ -->
+    <!-- TOP COMMAND BAR                                                  -->
+    <!-- ================================================================ -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <rect x="6" y="4" width="12" height="16" rx="2.5" stroke="#00E5D4" stroke-width="1.8" />
+            <rect x="9" y="7" width="6" height="6" rx="1" fill="#00E5D4" fill-opacity="0.22" stroke="#00E5D4" stroke-width="1.2" />
+            <path d="M3 8H6M3 12H6M3 16H6M18 8H21M18 12H21M18 16H21" stroke="#94A3B8" stroke-width="1.6" stroke-linecap="round" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">ESP32 Pin Finder</h1>
+          <p class="brand-sub">Interactive Relay Pin Discovery &amp; Mapping Studio</p>
+        </div>
+      </div>
+
+      <div class="conn-cluster">
+        <div class="segmented" role="tablist" aria-label="Mode Koneksi">
+          <button type="button" class="seg-btn active" data-transport="bridge" id="tabBridge" title="Gunakan Python Serial Bridge lokal (semua browser)">
+            USB Bridge
+          </button>
+          <button type="button" class="seg-btn" data-transport="webserial" id="tabWebSerial" title="Hubungkan langsung via Web Serial API (Chrome/Edge)">
+            Web Serial
+          </button>
+          <button type="button" class="seg-btn" data-transport="sim" id="tabSim" title="Uji coba UI tanpa perangkat ESP32 terhubung">
+            Simulasi
+          </button>
+        </div>
+
+        <div class="bridge-controls" id="bridgeControls">
+          <select id="portSelect" class="select-input" aria-label="Pilih Port COM ESP32">
+            <option value="">Memindai port COM...</option>
+          </select>
+          <button type="button" class="btn btn-icon" id="btnRefreshPorts" title="Refresh daftar port COM">
+            ↻
+          </button>
+        </div>
+
+        <button type="button" class="btn btn-primary" id="btnConnect">Hubungkan</button>
+
+        <div class="status-pill disconnected" id="connStatusPill">
+          <span class="status-dot"></span>
+          <span id="connStatusText">Terputus</span>
+        </div>
+      </div>
+
+      <div class="safety-cluster">
+        <button type="button" class="btn btn-ghost" id="btnReleasePins" title="Kembalikan seluruh pin terinisialisasi ke INPUT (Hi-Z) sebelum mengganti logika relay">
+          Release Hi-Z
+        </button>
+        <button type="button" class="btn btn-danger" id="btnAllOff" title="Matikan semua pin aktif segera (Shortcut: Esc)">
+          ⏹ ALL OFF
+        </button>
+      </div>
+    </header>
+
+    <!-- ================================================================ -->
+    <!-- MAIN 3-COLUMN WORKSPACE                                          -->
+    <!-- ================================================================ -->
+    <main class="workspace">
+      <!-- LEFT COLUMN: TEST CONTROLS & ACTIVE PIN VERIFIER -->
+      <aside class="panel panel-left">
+        <!-- Pengaturan Uji -->
+        <section class="card">
+          <div class="card-head">
+            <h2>Pengaturan Uji Pin</h2>
+            <span class="badge badge-subtle">115200 bps</span>
+          </div>
+
+          <div class="field">
+            <label class="field-label">Logika Modul Relay</label>
+            <div class="segmented full">
+              <button type="button" class="seg-btn active" data-logic="LOW" id="btnLogicLow">Active-LOW</button>
+              <button type="button" class="seg-btn" data-logic="HIGH" id="btnLogicHigh">Active-HIGH</button>
+            </div>
+            <p class="field-hint" id="logicHint">Active-LOW: sinyal LOW menyalakan relay (umum pada modul relay optocoupler biru).</p>
+          </div>
+
+          <div class="field">
+            <label class="field-label">Aksi Saat Klik Pin</label>
+            <div class="segmented full">
+              <button type="button" class="seg-btn active" data-clickmode="PULSE" id="btnModePulse">Pulse (Sekejap)</button>
+              <button type="button" class="seg-btn" data-clickmode="TOGGLE" id="btnModeToggle">Toggle (ON/OFF)</button>
+            </div>
+          </div>
+
+          <div class="field" id="pulseDurationGroup">
+            <div class="field-label-row">
+              <label class="field-label" for="pulseMsInput">Durasi Pulse (ms)</label>
+              <span class="mono-val" id="pulseMsLabel">800 ms</span>
+            </div>
+            <div class="chip-row">
+              <button type="button" class="chip" data-ms="300">300</button>
+              <button type="button" class="chip active" data-ms="800">800</button>
+              <button type="button" class="chip" data-ms="1500">1500</button>
+              <button type="button" class="chip" data-ms="2500">2500</button>
+            </div>
+            <input type="number" id="pulseMsInput" class="text-input compact" min="50" max="15000" step="50" value="800" />
+          </div>
+
+          <div class="divider"></div>
+
+          <!-- Auto-Scan Sweep -->
+          <div class="field">
+            <div class="field-label-row">
+              <label class="field-label">Auto-Scan 19 Pin Aman</label>
+              <span class="mono-val" id="scanProgressText">Siap</span>
+            </div>
+            <p class="field-hint">Menyalakan 19 pin aman satu per satu otomatis agar cepat mendeteksi suara "ceklek" relay.</p>
+            <div class="scan-controls">
+              <button type="button" class="btn btn-secondary flex-1" id="btnScanStart">▶ Mulai Scan</button>
+              <button type="button" class="btn btn-ghost" id="btnScanNext" disabled title="Loncat ke pin berikutnya">⏭</button>
+              <button type="button" class="btn btn-ghost" id="btnScanStop" disabled title="Hentikan Auto-Scan">⏹</button>
+            </div>
+            <div class="progress-track" id="scanBarWrap" hidden>
+              <div class="progress-fill" id="scanBarFill"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Inspector & Penandaan Manual Pin Terpilih -->
+        <section class="card card-inspector" id="inspectorCard">
+          <div class="card-head">
+            <h2>Inspektor &amp; Catat Pin</h2>
+            <span class="badge" id="inspSafetyBadge">Pilih Pin</span>
+          </div>
+
+          <div id="inspEmptyState" class="empty-box">
+            <p>Klik salah satu pin pada gambar <strong>ESP32</strong> di tengah untuk langsung menguji pin dan mencatat apakah ada relay yang berbunyi.</p>
+          </div>
+
+          <div id="inspContent" hidden>
+            <div class="insp-hero">
+              <div>
+                <div class="insp-pin-title" id="inspTitle">GPIO 25</div>
+                <div class="insp-pin-meta" id="inspMeta">Label PCB: 25 · Kiri #9</div>
+              </div>
+              <div class="insp-live-badge" id="inspLiveState">OFF</div>
+            </div>
+
+            <p class="insp-desc" id="inspDesc"></p>
+
+            <!-- Tombol Uji Langsung -->
+            <div class="insp-test-actions" id="inspTestActions">
+              <button type="button" class="btn btn-primary flex-1" id="btnInspPulse">⚡ Uji Pulse</button>
+              <button type="button" class="btn btn-secondary flex-1" id="btnInspToggle">⏻ Toggle ON</button>
+            </div>
+
+            <!-- Keputusan Manual User -->
+            <div id="inspDecisionBlock">
+              <div class="divider"></div>
+              <label class="field-label">Hasil Pengamatan Anda:</label>
+              <div class="decision-row">
+                <button type="button" class="btn btn-success flex-1" id="btnMarkRelay">✓ Ada Relay</button>
+                <button type="button" class="btn btn-muted flex-1" id="btnMarkEmpty">✕ Kosong</button>
+                <button type="button" class="btn btn-ghost" id="btnMarkReset" title="Hapus status pin ini">↺</button>
+              </div>
+
+              <!-- Form Detail Pasangan Pin Relay -->
+              <form id="relayForm" class="relay-form" hidden>
+                <div class="form-row-2">
+                  <div class="field compact">
+                    <label class="field-label" for="inputChannel">Channel</label>
+                    <input type="text" id="inputChannel" class="text-input" placeholder="CH 1" required />
+                  </div>
+                  <div class="field compact">
+                    <label class="field-label" for="inputPinLogic">Logika</label>
+                    <select id="inputPinLogic" class="select-input">
+                      <option value="LOW">Active-LOW</option>
+                      <option value="HIGH">Active-HIGH</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="field compact">
+                  <label class="field-label" for="inputDeviceName">Nama Perangkat / Fungsi</label>
+                  <input type="text" id="inputDeviceName" class="text-input" placeholder="Contoh: Solenoid Valve 1 / Lampu" required />
+                  <div class="chip-row presets" id="presetChips">
+                    <button type="button" class="chip" data-preset="Relay">Relay</button>
+                    <button type="button" class="chip" data-preset="Solenoid Valve">Valve</button>
+                    <button type="button" class="chip" data-preset="Lampu">Lampu</button>
+                    <button type="button" class="chip" data-preset="Pompa">Pompa</button>
+                    <button type="button" class="chip" data-preset="Kipas / Blower">Kipas</button>
+                    <button type="button" class="chip" data-preset="Sirene">Sirene</button>
+                    <button type="button" class="chip" data-preset="Bubble Machine">Bubble</button>
+                  </div>
+                </div>
+
+                <div class="field compact">
+                  <label class="field-label" for="inputNote">Catatan (Opsional)</label>
+                  <input type="text" id="inputNote" class="text-input" placeholder="Misal: Kabel merah, blok relay kiri" />
+                </div>
+
+                <div class="form-actions">
+                  <button type="submit" class="btn btn-success flex-1">💾 Simpan Pasangan Pin</button>
+                  <button type="button" class="btn btn-ghost" id="btnCancelRelayForm">Batal</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </section>
+      </aside>
+
+      <!-- CENTER STAGE: INTERACTIVE FIGMA ESP32 BOARD -->
+      <section class="board-stage">
+        <div class="stage-bar">
+          <div class="stage-stats">
+            <span class="stat-pill emerald">Relay: <strong id="statRelayCount">0</strong></span>
+            <span class="stat-pill cyan">Diuji: <strong id="statTestedCount">0</strong> / 19 Pin Aman</span>
+            <span class="stat-pill amber" id="statActivePill" hidden>Aktif: <strong id="statActivePins">-</strong></span>
+          </div>
+
+          <div class="stage-toggles">
+            <label class="toggle-inline" title="Redupkan pin non-output agar 19 pin aman lebih menonjol">
+              <input type="checkbox" id="chkHighlightSafe" />
+              <span>Sorot 19 Pin Aman</span>
+            </label>
+            <label class="toggle-inline" title="Putar bunyi klik halus saat menguji pin">
+              <input type="checkbox" id="chkUiSound" checked />
+              <span>Suara Klik</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="svg-viewport" id="svgViewport">
+          <!-- Exact Figma ESP32 SVG wrapped in expanded interactive viewBox -->
+          <svg id="esp32Svg" xmlns="http://www.w3.org/2000/svg" viewBox="-175 -14 630 568" fill="none" role="img" aria-label="Papan ESP32 38-Pin Interaktif">
+            <defs>
+              <!-- Original Figma Gradients (100% preserved) -->
+              <linearGradient id="pcbGrad" x1="0" y1="0" x2="280" y2="540" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#1A1B1E" />
+                <stop offset="100%" stop-color="#0E0F12" />
+              </linearGradient>
+
+              <linearGradient id="shieldMetal" x1="72" y1="76" x2="208" y2="248" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#BDB6A8" />
+                <stop offset="35%" stop-color="#D4CEC2" />
+                <stop offset="70%" stop-color="#A69F91" />
+                <stop offset="100%" stop-color="#8F887A" />
+              </linearGradient>
+
+              <linearGradient id="silverMetal" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#E5E7EB" />
+                <stop offset="50%" stop-color="#B8BDC4" />
+                <stop offset="100%" stop-color="#7B818A" />
+              </linearGradient>
+
+              <linearGradient id="usbMetal" x1="112" y1="472" x2="168" y2="472" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#9CA3AF" />
+                <stop offset="20%" stop-color="#E5E7EB" />
+                <stop offset="50%" stop-color="#CBD5E1" />
+                <stop offset="80%" stop-color="#E5E7EB" />
+                <stop offset="100%" stop-color="#7D8590" />
+              </linearGradient>
+
+              <radialGradient id="solderPad" cx="40%" cy="35%" r="65%">
+                <stop offset="0%" stop-color="#FFFFFF" />
+                <stop offset="45%" stop-color="#CBD5E1" />
+                <stop offset="80%" stop-color="#8A929E" />
+                <stop offset="100%" stop-color="#4B525C" />
+              </radialGradient>
+
+              <linearGradient id="goldPad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#E6C36A" />
+                <stop offset="50%" stop-color="#C89F42" />
+                <stop offset="100%" stop-color="#9A7527" />
+              </linearGradient>
+
+              <!-- Interactive Effects -->
+              <filter id="boardShadow" x="-15%" y="-8%" width="130%" height="116%">
+                <feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#000000" flood-opacity="0.65" />
+              </filter>
+
+              <filter id="glowActive" x="-80%" y="-80%" width="260%" height="260%">
+                <feGaussianBlur stdDeviation="3.5" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
+
+            <!-- Outer interactive callout rails (rendered beneath/around board edges) -->
+            <g id="Interactive_Callouts_Layer"></g>
+
+            <!-- Exact Original Figma ESP32 Board -->
+            <g id="Figma_ESP32_Original" filter="url(#boardShadow)">
+              <g id="PCB_Board">
+                <rect x="10" y="10" width="260" height="520" rx="12" fill="url(#pcbGrad)" stroke="#2E3036" stroke-width="1.5" />
+                <rect x="13" y="13" width="254" height="514" rx="10" stroke="#23252A" stroke-width="0.75" />
+              </g>
+
+              <g id="Mounting_Holes">
+                <circle cx="24" cy="24" r="9.5" fill="url(#silverMetal)" stroke="#6B7280" stroke-width="0.8" />
+                <circle cx="24" cy="24" r="5.5" fill="#0B0E14" stroke="#4B5563" stroke-width="0.8" />
+
+                <circle cx="256" cy="24" r="9.5" fill="url(#silverMetal)" stroke="#6B7280" stroke-width="0.8" />
+                <circle cx="256" cy="24" r="5.5" fill="#0B0E14" stroke="#4B5563" stroke-width="0.8" />
+
+                <circle cx="24" cy="516" r="9.5" fill="url(#silverMetal)" stroke="#6B7280" stroke-width="0.8" />
+                <circle cx="24" cy="516" r="5.5" fill="#0B0E14" stroke="#4B5563" stroke-width="0.8" />
+
+                <circle cx="256" cy="516" r="9.5" fill="url(#silverMetal)" stroke="#6B7280" stroke-width="0.8" />
+                <circle cx="256" cy="516" r="5.5" fill="#0B0E14" stroke="#4B5563" stroke-width="0.8" />
+              </g>
+
+              <g id="ESP32_Module">
+                <rect x="66" y="14" width="148" height="242" rx="3" fill="#17181C" stroke="#32343B" stroke-width="1" />
+
+                <g id="PCB_Antenna">
+                  <path d="M 75 68 L 75 21 L 88 21 L 88 47 L 104 47 L 104 21 L 120 21 L 120 47 L 136 47 L 136 21 L 152 21 L 152 47 L 168 47 L 168 21 L 184 21 L 184 68" stroke="#C8A24A" stroke-width="3.2" stroke-linejoin="miter" stroke-linecap="square" fill="none" />
+                  <path d="M 184 21 L 200 21 L 200 68" stroke="#C8A24A" stroke-width="3.2" stroke-linejoin="miter" stroke-linecap="square" fill="none" />
+                  <circle cx="184" cy="68" r="3" fill="#D4AF37" />
+                  <circle cx="200" cy="68" r="3" fill="#D4AF37" />
+                  <text x="136" y="68" fill="#D1D5DB" font-family="Inter, Arial, sans-serif" font-size="9" font-weight="700" text-anchor="middle">K</text>
+                </g>
+
+                <g id="Module_Castellated_Pads">
+                  <rect x="61" y="84" width="7" height="5" rx="1" fill="url(#goldPad)" />
+                  <rect x="61" y="96" width="7" height="5" rx="1" fill="url(#goldPad)" />
+                  <rect x="61" y="108" width="7" height="5" rx="1" fill="url(#goldPad)" />
+                  <rect x="61" y="120" width="7" height="5" rx="1" fill="url(#goldPad)" />
+                  <rect x="61" y="132" width="7" height="5" rx="1" fill="url(#goldPad)" />
+                  <rect x="61" y="144" width="7" height="5" rx="1" fill="url(#goldPad)" />
+                  <rect x="61" y="156" width="7" height="5" rx="1" fill="url(#goldPad)" />
+                  <rect x="61" y="168" width="7" height="5" rx="1" fill="url(#goldPad)" />
+                  <rect x="61" y="180" width="7" height="5" rx="1" fill="url(#goldPad)" />
+                  <rect x="61" y="192" width="7" height="5" rx="1" fill="url(#goldPad)" />
+                  <rect x="61" y="204" width="7" height="5" rx="1" fill="url(#goldPad)" />
+                  <rect x="61" y="216" width="7" height="5" rx="1" fill="url(#goldPad)" />
+                  <rect x="61" y="228" width="7" height="5" rx="1" fill="url(#goldPad)" />
+                  <rect x="61" y="240" width="7" height="5" rx="1" fill="url(#goldPad)" />
+
+                  <rect x="212" y="84" width="7" height="5" rx="1" fill="url(#goldPad)" />
+                  <rect x="212" y="96" width="7" height="5" rx="1" fill="url(#goldPad)" />
+                  <rect x="212" y="108" width="7" height="5" rx="1" fill="url(#goldPad)" />
+                  <rect x="212" y="120" width="7" height="5" rx="1" fill="url(#goldPad)" />
+                  <rect x="212" y="132" width="7" height="5" rx="1" fill="url(#goldPad)" />
+                  <rect x="212" y="144" width="7" height="5" rx="1" fill="url(#goldPad)" />
+                  <rect x="212" y="156" width="7" height="5" rx="1" fill="url(#goldPad)" />
+                  <rect x="212" y="168" width="7" height="5" rx="1" fill="url(#goldPad)" />
+                  <rect x="212" y="180" width="7" height="5" rx="1" fill="url(#goldPad)" />
+                  <rect x="212" y="192" width="7" height="5" rx="1" fill="url(#goldPad)" />
+                  <rect x="212" y="204" width="7" height="5" rx="1" fill="url(#goldPad)" />
+                  <rect x="212" y="216" width="7" height="5" rx="1" fill="url(#goldPad)" />
+                  <rect x="212" y="228" width="7" height="5" rx="1" fill="url(#goldPad)" />
+                  <rect x="212" y="240" width="7" height="5" rx="1" fill="url(#goldPad)" />
+                </g>
+
+                <g id="RF_Shield">
+                  <rect x="72" y="76" width="136" height="172" rx="4" fill="url(#shieldMetal)" stroke="#756E61" stroke-width="1.5" />
+                  <rect x="75" y="79" width="130" height="166" rx="2.5" stroke="#EFECE4" stroke-opacity="0.45" stroke-width="1" />
+
+                  <rect x="83" y="106" width="38" height="22" rx="6" fill="#F2EFE9" />
+                  <text x="102" y="121" fill="#8C8475" font-family="Inter, Arial, sans-serif" font-size="11.5" font-weight="700" text-anchor="middle">Wi Fi</text>
+                  <text x="126" y="124" fill="#F4F1EA" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="600">ESP-32</text>
+
+                  <circle cx="96" cy="154" r="12" stroke="#EFECE6" stroke-width="1.8" fill="none" />
+                  <path d="M 88 151 L 104 151 M 90 155 L 102 155 M 96 151 L 96 162" stroke="#EFECE6" stroke-width="1.6" />
+                  <ellipse cx="123" cy="154" rx="7.5" ry="11" fill="#EFECE6" />
+                  <path d="M 120 150 L 126 157 L 123 160 L 123 148 L 126 151 L 120 158" stroke="#9B9486" stroke-width="1.5" fill="none" stroke-linejoin="round" />
+                  <text x="137" y="162" fill="#F2EFE9" font-family="Inter, Arial, sans-serif" font-size="19" font-weight="700">FC</text>
+                  <text x="167" y="162" fill="#F2EFE9" font-family="Inter, Arial, sans-serif" font-size="19" font-weight="600">CE</text>
+
+                  <text x="140" y="186" fill="#F4F1EA" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="500" text-anchor="middle">WiFi+BT SoC Inside</text>
+                  <text x="140" y="204" fill="#F4F1EA" font-family="Inter, Arial, sans-serif" font-size="10.2" font-weight="500" text-anchor="middle">ISM2.4G 802.11/b/g/n</text>
+
+                  <circle cx="86" cy="232" r="4.2" fill="#18181B" />
+                </g>
+              </g>
+
+              <g id="SMD_Components">
+                <g id="Top_SMD_Row">
+                  <rect x="76" y="266" width="10" height="16" rx="1.5" fill="#C4C9CF" />
+                  <rect x="77.5" y="269" width="7" height="10" fill="#232529" />
+                  <rect x="92" y="266" width="10" height="16" rx="1.5" fill="#C4C9CF" />
+                  <rect x="93.5" y="269" width="7" height="10" fill="#232529" />
+                  <rect x="108" y="266" width="10" height="16" rx="1.5" fill="#C4C9CF" />
+                  <rect x="109.5" y="269" width="7" height="10" fill="#232529" />
+                  <rect x="124" y="266" width="10" height="16" rx="1.5" fill="#C4C9CF" />
+                  <rect x="125.5" y="269" width="7" height="10" fill="#232529" />
+                  <rect x="140" y="266" width="10" height="16" rx="1.5" fill="#C4C9CF" />
+                  <rect x="141.5" y="269" width="7" height="10" fill="#B57A3A" />
+                  <rect x="156" y="266" width="10" height="16" rx="1.5" fill="#C4C9CF" />
+                  <rect x="157.5" y="269" width="7" height="10" fill="#232529" />
+                  <rect x="172" y="266" width="10" height="16" rx="1.5" fill="#C4C9CF" />
+                  <rect x="173.5" y="269" width="7" height="10" fill="#232529" />
+                  <rect x="188" y="266" width="10" height="16" rx="1.5" fill="#C4C9CF" />
+                  <rect x="189.5" y="269" width="7" height="10" fill="#232529" />
+                </g>
+
+                <rect x="66" y="294" width="12" height="22" rx="2" fill="#C4C9CF" />
+                <rect x="68" y="298" width="8" height="14" fill="#B57A3A" />
+
+                <rect x="85" y="296" width="44" height="18" rx="2" stroke="#E5E7EB" stroke-width="1.2" fill="#18191D" />
+                <rect x="90" y="299" width="34" height="12" rx="1.5" fill="#C4C9CF" />
+                <rect x="95" y="299" width="24" height="12" fill="#1F2937" />
+                <text x="107" y="308" fill="#60A5FA" font-family="Inter, Arial, sans-serif" font-size="8" font-weight="700" text-anchor="middle">C106</text>
+
+                <g id="Aux_IC">
+                  <rect x="86" y="330" width="32" height="24" rx="2" fill="#23252A" stroke="#454952" stroke-width="1" />
+                  <rect x="80" y="334" width="6" height="3.5" fill="#CBD5E1" />
+                  <rect x="80" y="340" width="6" height="3.5" fill="#CBD5E1" />
+                  <rect x="80" y="346" width="6" height="3.5" fill="#CBD5E1" />
+                  <rect x="118" y="334" width="6" height="3.5" fill="#CBD5E1" />
+                  <rect x="118" y="340" width="6" height="3.5" fill="#CBD5E1" />
+                  <rect x="118" y="346" width="6" height="3.5" fill="#CBD5E1" />
+                  <text x="102" y="344" fill="#9CA3AF" font-family="Inter, Arial, sans-serif" font-size="5.5" text-anchor="middle">3.3V</text>
+                </g>
+
+                <g id="Transistors_Q1_Q2">
+                  <text x="158" y="295" fill="#E5E7EB" font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle">Q2</text>
+                  <rect x="139" y="302" width="22" height="14" rx="1.5" fill="#23252A" stroke="#4B5563" stroke-width="0.8" />
+                  <rect x="148" y="298" width="4" height="4" fill="#CBD5E1" />
+                  <rect x="142" y="316" width="4" height="4" fill="#CBD5E1" />
+                  <rect x="154" y="316" width="4" height="4" fill="#CBD5E1" />
+
+                  <text x="195" y="295" fill="#E5E7EB" font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle">Q1</text>
+                  <rect x="176" y="302" width="22" height="14" rx="1.5" fill="#23252A" stroke="#4B5563" stroke-width="0.8" />
+                  <rect x="185" y="298" width="4" height="4" fill="#CBD5E1" />
+                  <rect x="179" y="316" width="4" height="4" fill="#CBD5E1" />
+                  <rect x="191" y="316" width="4" height="4" fill="#CBD5E1" />
+
+                  <rect x="141" y="328" width="18" height="10" rx="1.2" fill="#CBD5E1" />
+                  <rect x="145" y="329" width="10" height="8" fill="#23252A" />
+                </g>
+
+                <g id="Right_SMD_Column">
+                  <rect x="180" y="330" width="22" height="12" rx="1.5" stroke="#9CA3AF" stroke-width="0.8" fill="#18191D" />
+                  <rect x="183" y="332" width="16" height="8" rx="1" fill="#CBD5E1" />
+                  <rect x="187" y="332.5" width="8" height="7" fill="#23252A" />
+
+                  <rect x="180" y="346" width="22" height="12" rx="1.5" stroke="#9CA3AF" stroke-width="0.8" fill="#18191D" />
+                  <rect x="183" y="348" width="16" height="8" rx="1" fill="#CBD5E1" />
+                  <rect x="187" y="348.5" width="8" height="7" fill="#23252A" />
+
+                  <rect x="180" y="362" width="22" height="12" rx="1.5" stroke="#9CA3AF" stroke-width="0.8" fill="#18191D" />
+                  <rect x="183" y="364" width="16" height="8" rx="1" fill="#CBD5E1" />
+                  <rect x="187" y="364.5" width="8" height="7" fill="#B57A3A" />
+
+                  <rect x="180" y="378" width="22" height="12" rx="1.5" stroke="#9CA3AF" stroke-width="0.8" fill="#18191D" />
+                  <rect x="183" y="380" width="16" height="8" rx="1" fill="#CBD5E1" />
+                  <rect x="187" y="380.5" width="8" height="7" fill="#B57A3A" />
+
+                  <rect x="180" y="394" width="22" height="12" rx="1.5" stroke="#9CA3AF" stroke-width="0.8" fill="#18191D" />
+                  <rect x="183" y="396" width="16" height="8" rx="1" fill="#CBD5E1" />
+                  <rect x="187" y="396.5" width="8" height="7" fill="#B57A3A" />
+
+                  <rect x="180" y="410" width="22" height="12" rx="1.5" stroke="#9CA3AF" stroke-width="0.8" fill="#18191D" />
+                  <rect x="183" y="412" width="16" height="8" rx="1" fill="#CBD5E1" />
+                  <rect x="187" y="412.5" width="8" height="7" fill="#B57A3A" />
+
+                  <rect x="180" y="428" width="22" height="12" rx="1.5" stroke="#9CA3AF" stroke-width="0.8" fill="#18191D" />
+                  <rect x="183" y="430" width="16" height="8" rx="1" fill="#CBD5E1" />
+                  <rect x="187" y="430.5" width="8" height="7" fill="#D97706" id="ledPowerSmd" />
+
+                  <rect x="180" y="444" width="22" height="12" rx="1.5" stroke="#9CA3AF" stroke-width="0.8" fill="#18191D" />
+                  <rect x="183" y="446" width="16" height="8" rx="1" fill="#CBD5E1" />
+                  <rect x="187" y="446.5" width="8" height="7" fill="#D97706" id="ledActivitySmd" />
+                </g>
+
+                <g id="AMS1117_Regulator">
+                  <rect x="76" y="372" width="26" height="14" rx="1.5" fill="url(#silverMetal)" stroke="#6B7280" stroke-width="0.8" />
+                  <rect x="69" y="414" width="7" height="16" rx="1" fill="url(#silverMetal)" />
+                  <rect x="85.5" y="414" width="7" height="16" rx="1" fill="url(#silverMetal)" />
+                  <rect x="102" y="414" width="7" height="16" rx="1" fill="url(#silverMetal)" />
+                  <rect x="64" y="386" width="50" height="28" rx="2" fill="#1F2126" stroke="#3F434C" stroke-width="1" />
+                  <text x="89" y="399" fill="#9CA3AF" font-family="Inter, Arial, sans-serif" font-size="6.5" font-weight="600" text-anchor="middle">AMS1117</text>
+                  <text x="89" y="408" fill="#9CA3AF" font-family="Inter, Arial, sans-serif" font-size="6" text-anchor="middle">3.3</text>
+                </g>
+
+                <g id="CP2102_IC">
+                  <rect x="129" y="378" width="2.5" height="4" fill="#CBD5E1" />
+                  <rect x="134" y="378" width="2.5" height="4" fill="#CBD5E1" />
+                  <rect x="139" y="378" width="2.5" height="4" fill="#CBD5E1" />
+                  <rect x="144" y="378" width="2.5" height="4" fill="#CBD5E1" />
+                  <rect x="149" y="378" width="2.5" height="4" fill="#CBD5E1" />
+                  <rect x="154" y="378" width="2.5" height="4" fill="#CBD5E1" />
+                  <rect x="159" y="378" width="2.5" height="4" fill="#CBD5E1" />
+                  <rect x="129" y="426" width="2.5" height="4" fill="#CBD5E1" />
+                  <rect x="134" y="426" width="2.5" height="4" fill="#CBD5E1" />
+                  <rect x="139" y="426" width="2.5" height="4" fill="#CBD5E1" />
+                  <rect x="144" y="426" width="2.5" height="4" fill="#CBD5E1" />
+                  <rect x="149" y="426" width="2.5" height="4" fill="#CBD5E1" />
+                  <rect x="154" y="426" width="2.5" height="4" fill="#CBD5E1" />
+                  <rect x="159" y="426" width="2.5" height="4" fill="#CBD5E1" />
+                  <rect x="120" y="387" width="4" height="2.5" fill="#CBD5E1" />
+                  <rect x="120" y="392" width="4" height="2.5" fill="#CBD5E1" />
+                  <rect x="120" y="397" width="4" height="2.5" fill="#CBD5E1" />
+                  <rect x="120" y="402" width="4" height="2.5" fill="#CBD5E1" />
+                  <rect x="120" y="407" width="4" height="2.5" fill="#CBD5E1" />
+                  <rect x="120" y="412" width="4" height="2.5" fill="#CBD5E1" />
+                  <rect x="120" y="417" width="4" height="2.5" fill="#CBD5E1" />
+                  <rect x="168" y="387" width="4" height="2.5" fill="#CBD5E1" />
+                  <rect x="168" y="392" width="4" height="2.5" fill="#CBD5E1" />
+                  <rect x="168" y="397" width="4" height="2.5" fill="#CBD5E1" />
+                  <rect x="168" y="402" width="4" height="2.5" fill="#CBD5E1" />
+                  <rect x="168" y="407" width="4" height="2.5" fill="#CBD5E1" />
+                  <rect x="168" y="412" width="4" height="2.5" fill="#CBD5E1" />
+                  <rect x="168" y="417" width="4" height="2.5" fill="#CBD5E1" />
+
+                  <rect x="124" y="382" width="44" height="44" rx="2.5" fill="#1D1F24" stroke="#424650" stroke-width="1" />
+                  <circle cx="130" cy="420" r="1.8" fill="#6B7280" />
+                  <text x="146" y="397" fill="#A1A1AA" font-family="Inter, Arial, sans-serif" font-size="6.2" font-weight="600" text-anchor="middle">SILABS</text>
+                  <text x="146" y="405" fill="#D4D4D8" font-family="Inter, Arial, sans-serif" font-size="6.5" font-weight="700" text-anchor="middle">CP2102</text>
+                  <text x="146" y="413" fill="#A1A1AA" font-family="Inter, Arial, sans-serif" font-size="5.5" text-anchor="middle">FCP03X</text>
+
+                  <rect x="131" y="442" width="30" height="14" rx="2" fill="#CBD5E1" />
+                  <rect x="136" y="443" width="20" height="12" fill="#23252A" />
+                  <rect x="138" y="443" width="2.5" height="12" fill="#6B7280" />
+                </g>
+              </g>
+
+              <g id="Buttons_RST_BOOT">
+                <g id="Button_RST" class="svg-hw-btn" role="button" tabindex="0">
+                  <title>Klik untuk mengirim ALL OFF ke semua pin aktif</title>
+                  <rect x="61" y="476" width="5" height="6" rx="1" fill="#CBD5E1" />
+                  <rect x="61" y="498" width="5" height="6" rx="1" fill="#CBD5E1" />
+                  <rect x="90" y="476" width="5" height="6" rx="1" fill="#CBD5E1" />
+                  <rect x="90" y="498" width="5" height="6" rx="1" fill="#CBD5E1" />
+                  <rect x="64" y="472" width="28" height="36" rx="3" fill="url(#silverMetal)" stroke="#6B7280" stroke-width="1" />
+                  <rect x="67" y="475" width="22" height="30" rx="2" fill="#D1D5DB" stroke="#9CA3AF" stroke-width="0.8" />
+                  <circle cx="78" cy="490" r="8" fill="#27272A" stroke="#18181B" stroke-width="1" />
+                  <circle cx="77" cy="489" r="5" fill="#3F3F46" />
+                  <text x="103" y="490" fill="#F3F4F6" font-family="Inter, Arial, sans-serif" font-size="9.5" font-weight="700" text-anchor="middle" transform="rotate(-90 103 490)">RST</text>
+                </g>
+
+                <g id="Button_BOOT" class="svg-hw-btn" role="button" tabindex="0">
+                  <title>Klik untuk mengirim INFO / Ping ke ESP32</title>
+                  <rect x="185" y="476" width="5" height="6" rx="1" fill="#CBD5E1" />
+                  <rect x="185" y="498" width="5" height="6" rx="1" fill="#CBD5E1" />
+                  <rect x="214" y="476" width="5" height="6" rx="1" fill="#CBD5E1" />
+                  <rect x="214" y="498" width="5" height="6" rx="1" fill="#CBD5E1" />
+                  <rect x="188" y="472" width="28" height="36" rx="3" fill="url(#silverMetal)" stroke="#6B7280" stroke-width="1" />
+                  <rect x="191" y="475" width="22" height="30" rx="2" fill="#D1D5DB" stroke="#9CA3AF" stroke-width="0.8" />
+                  <circle cx="202" cy="490" r="8" fill="#27272A" stroke="#18181B" stroke-width="1" />
+                  <circle cx="201" cy="489" r="5" fill="#3F3F46" />
+                  <text x="179" y="490" fill="#F3F4F6" font-family="Inter, Arial, sans-serif" font-size="9.5" font-weight="700" text-anchor="middle" transform="rotate(-90 179 490)">BOOT</text>
+                </g>
+              </g>
+
+              <g id="Micro_USB_Port">
+                <rect x="112" y="472" width="56" height="58" rx="3" fill="url(#usbMetal)" stroke="#6B7280" stroke-width="1.2" />
+                <rect x="110" y="524" width="60" height="10" rx="2" fill="url(#usbMetal)" stroke="#52525B" stroke-width="1" />
+                <rect x="120" y="476" width="12" height="10" rx="1.5" fill="#71717A" />
+                <rect x="148" y="476" width="12" height="10" rx="1.5" fill="#71717A" />
+                <rect x="114" y="494" width="5" height="16" rx="1" fill="#6B7280" />
+                <rect x="161" y="494" width="5" height="16" rx="1" fill="#6B7280" />
+                <line x1="112" y1="524" x2="168" y2="524" stroke="#52525B" stroke-width="1" />
+              </g>
+
+              <!-- Original Figma Pins & Labels -->
+              <g id="Pins_Left">
+                <circle cx="22" cy="52" r="6" fill="url(#solderPad)" stroke="#52525B" stroke-width="0.6" />
+                <text x="33" y="55" fill="#F3F4F6" font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="700">3V3</text>
+                <circle cx="22" cy="76" r="6" fill="url(#solderPad)" stroke="#52525B" stroke-width="0.6" />
+                <text x="33" y="79" fill="#F3F4F6" font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="700">EN</text>
+                <circle cx="22" cy="100" r="6" fill="url(#solderPad)" stroke="#52525B" stroke-width="0.6" />
+                <text x="33" y="103" fill="#F3F4F6" font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="700">VP</text>
+                <circle cx="22" cy="124" r="6" fill="url(#solderPad)" stroke="#52525B" stroke-width="0.6" />
+                <text x="33" y="127" fill="#F3F4F6" font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="700">VN</text>
+                <circle cx="22" cy="148" r="6" fill="url(#solderPad)" stroke="#52525B" stroke-width="0.6" />
+                <text x="33" y="151" fill="#F3F4F6" font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="700">34</text>
+                <circle cx="22" cy="172" r="6" fill="url(#solderPad)" stroke="#52525B" stroke-width="0.6" />
+                <text x="33" y="175" fill="#F3F4F6" font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="700">35</text>
+                <circle cx="22" cy="196" r="6" fill="url(#solderPad)" stroke="#52525B" stroke-width="0.6" />
+                <text x="33" y="199" fill="#F3F4F6" font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="700">32</text>
+                <circle cx="22" cy="220" r="6" fill="url(#solderPad)" stroke="#52525B" stroke-width="0.6" />
+                <text x="33" y="223" fill="#F3F4F6" font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="700">33</text>
+                <circle cx="22" cy="244" r="6" fill="url(#solderPad)" stroke="#52525B" stroke-width="0.6" />
+                <text x="33" y="247" fill="#F3F4F6" font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="700">25</text>
+                <circle cx="22" cy="268" r="6" fill="url(#solderPad)" stroke="#52525B" stroke-width="0.6" />
+                <text x="33" y="271" fill="#F3F4F6" font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="700">26</text>
+                <circle cx="22" cy="292" r="6" fill="url(#solderPad)" stroke="#52525B" stroke-width="0.6" />
+                <text x="33" y="295" fill="#F3F4F6" font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="700">27</text>
+                <circle cx="22" cy="316" r="6" fill="url(#solderPad)" stroke="#52525B" stroke-width="0.6" />
+                <text x="33" y="319" fill="#F3F4F6" font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="700">14</text>
+                <circle cx="22" cy="340" r="6" fill="url(#solderPad)" stroke="#52525B" stroke-width="0.6" />
+                <text x="33" y="343" fill="#F3F4F6" font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="700">12</text>
+                <circle cx="22" cy="364" r="6" fill="url(#solderPad)" stroke="#52525B" stroke-width="0.6" />
+                <text x="33" y="367" fill="#F3F4F6" font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="700">GND</text>
+                <circle cx="22" cy="388" r="6" fill="url(#solderPad)" stroke="#52525B" stroke-width="0.6" />
+                <text x="33" y="391" fill="#F3F4F6" font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="700">13</text>
+                <circle cx="22" cy="412" r="6" fill="url(#solderPad)" stroke="#52525B" stroke-width="0.6" />
+                <text x="33" y="415" fill="#F3F4F6" font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="700">SD2</text>
+                <circle cx="22" cy="436" r="6" fill="url(#solderPad)" stroke="#52525B" stroke-width="0.6" />
+                <text x="33" y="439" fill="#F3F4F6" font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="700">SD3</text>
+                <circle cx="22" cy="460" r="6" fill="url(#solderPad)" stroke="#52525B" stroke-width="0.6" />
+                <text x="33" y="463" fill="#F3F4F6" font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="700">CMD</text>
+                <circle cx="22" cy="484" r="6" fill="url(#solderPad)" stroke="#52525B" stroke-width="0.6" />
+                <text x="33" y="487" fill="#F3F4F6" font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="700">5V</text>
+              </g>
+
+              <g id="Pins_Right">
+                <circle cx="258" cy="52" r="6" fill="url(#solderPad)" stroke="#52525B" stroke-width="0.6" />
+                <text x="247" y="55" fill="#F3F4F6" font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="700" text-anchor="end">GND</text>
+                <circle cx="258" cy="76" r="6" fill="url(#solderPad)" stroke="#52525B" stroke-width="0.6" />
+                <text x="247" y="79" fill="#F3F4F6" font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="700" text-anchor="end">23</text>
+                <circle cx="258" cy="100" r="6" fill="url(#solderPad)" stroke="#52525B" stroke-width="0.6" />
+                <text x="247" y="103" fill="#F3F4F6" font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="700" text-anchor="end">22</text>
+                <circle cx="258" cy="124" r="6" fill="url(#solderPad)" stroke="#52525B" stroke-width="0.6" />
+                <text x="247" y="127" fill="#F3F4F6" font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="700" text-anchor="end">TXD</text>
+                <circle cx="258" cy="148" r="6" fill="url(#solderPad)" stroke="#52525B" stroke-width="0.6" />
+                <text x="247" y="151" fill="#F3F4F6" font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="700" text-anchor="end">RXD</text>
+                <circle cx="258" cy="172" r="6" fill="url(#solderPad)" stroke="#52525B" stroke-width="0.6" />
+                <text x="247" y="175" fill="#F3F4F6" font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="700" text-anchor="end">21</text>
+                <circle cx="258" cy="196" r="6" fill="url(#solderPad)" stroke="#52525B" stroke-width="0.6" />
+                <text x="247" y="199" fill="#F3F4F6" font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="700" text-anchor="end">GND</text>
+                <circle cx="258" cy="220" r="6" fill="url(#solderPad)" stroke="#52525B" stroke-width="0.6" />
+                <text x="247" y="223" fill="#F3F4F6" font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="700" text-anchor="end">19</text>
+                <circle cx="258" cy="244" r="6" fill="url(#solderPad)" stroke="#52525B" stroke-width="0.6" />
+                <text x="247" y="247" fill="#F3F4F6" font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="700" text-anchor="end">18</text>
+                <circle cx="258" cy="268" r="6" fill="url(#solderPad)" stroke="#52525B" stroke-width="0.6" />
+                <text x="247" y="271" fill="#F3F4F6" font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="700" text-anchor="end">5</text>
+                <circle cx="258" cy="292" r="6" fill="url(#solderPad)" stroke="#52525B" stroke-width="0.6" />
+                <text x="247" y="295" fill="#F3F4F6" font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="700" text-anchor="end">17</text>
+                <circle cx="258" cy="316" r="6" fill="url(#solderPad)" stroke="#52525B" stroke-width="0.6" />
+                <text x="247" y="319" fill="#F3F4F6" font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="700" text-anchor="end">16</text>
+                <circle cx="258" cy="340" r="6" fill="url(#solderPad)" stroke="#52525B" stroke-width="0.6" />
+                <text x="247" y="343" fill="#F3F4F6" font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="700" text-anchor="end">4</text>
+                <circle cx="258" cy="364" r="6" fill="url(#solderPad)" stroke="#52525B" stroke-width="0.6" />
+                <text x="247" y="367" fill="#F3F4F6" font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="700" text-anchor="end">0</text>
+                <circle cx="258" cy="388" r="6" fill="url(#solderPad)" stroke="#52525B" stroke-width="0.6" />
+                <text x="247" y="391" fill="#F3F4F6" font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="700" text-anchor="end">2</text>
+                <circle cx="258" cy="412" r="6" fill="url(#solderPad)" stroke="#52525B" stroke-width="0.6" />
+                <text x="247" y="415" fill="#F3F4F6" font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="700" text-anchor="end">15</text>
+                <circle cx="258" cy="436" r="6" fill="url(#solderPad)" stroke="#52525B" stroke-width="0.6" />
+                <text x="247" y="439" fill="#F3F4F6" font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="700" text-anchor="end">SD1</text>
+                <circle cx="258" cy="460" r="6" fill="url(#solderPad)" stroke="#52525B" stroke-width="0.6" />
+                <text x="247" y="463" fill="#F3F4F6" font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="700" text-anchor="end">SD0</text>
+                <circle cx="258" cy="484" r="6" fill="url(#solderPad)" stroke="#52525B" stroke-width="0.6" />
+                <text x="247" y="487" fill="#F3F4F6" font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="700" text-anchor="end">CLK</text>
+              </g>
+            </g>
+
+            <!-- Interactive Pad Rings & Hit Targets Overlay -->
+            <g id="Interactive_Pads_Layer"></g>
+          </svg>
+        </div>
+
+        <footer class="stage-legend">
+          <span class="legend-item"><i class="dot dot-safe"></i>Belum diuji (Aman)</span>
+          <span class="legend-item"><i class="dot dot-active"></i>Sedang diuji / ON</span>
+          <span class="legend-item"><i class="dot dot-relay"></i>Ada Relay</span>
+          <span class="legend-item"><i class="dot dot-empty"></i>Sudah dicek (Kosong)</span>
+          <span class="legend-item"><i class="dot dot-locked"></i>Dilindungi / Non-Output</span>
+        </footer>
+      </section>
+
+      <!-- RIGHT COLUMN: DETECTED RELAY PAIRS & PLAIN TEXT OUTPUT -->
+      <aside class="panel panel-right">
+        <!-- Daftar Pasangan Pin Terdeteksi -->
+        <section class="card card-list">
+          <div class="card-head">
+            <h2>Daftar Pasangan Pin Relay</h2>
+            <div class="head-actions">
+              <button type="button" class="btn btn-xs btn-ghost" id="btnSortList" title="Ubah urutan daftar">Urut: Channel</button>
+              <button type="button" class="btn btn-xs btn-secondary" id="btnManualAddToggle">+ Manual</button>
+            </div>
+          </div>
+
+          <!-- Drawer Tambah Manual Ringkas -->
+          <form id="manualAddForm" class="manual-drawer" hidden>
+            <div class="form-row-2">
+              <select id="manualPinSelect" class="select-input" aria-label="Pilih GPIO Aman"></select>
+              <input type="text" id="manualChannelInput" class="text-input" placeholder="CH 1" />
+            </div>
+            <div class="form-row-2">
+              <input type="text" id="manualNameInput" class="text-input" placeholder="Nama perangkat / relay" />
+              <button type="submit" class="btn btn-success">Tambah</button>
+            </div>
+          </form>
+
+          <div class="relay-list" id="relayList">
+            <div class="empty-box compact">
+              Belum ada pin relay yang dicatat. Klik pin pada ESP32, lalu tekan <strong>✓ Ada Relay</strong> jika relay berbunyi/menyala.
+            </div>
+          </div>
+        </section>
+
+        <!-- Bilah Output Plain Text (Dedicated) -->
+        <section class="card card-output">
+          <div class="card-head">
+            <div>
+              <h2>Output Plain Text</h2>
+              <span class="manual-edit-flag" id="manualEditFlag" hidden>
+                Diedit manual · <button type="button" class="link-btn" id="btnResyncOutput">Sinkronkan ulang</button>
+              </span>
+            </div>
+            <div class="format-pills" role="tablist" aria-label="Format Output Plain Text">
+              <button type="button" class="fmt-btn active" data-fmt="summary">Ringkas</button>
+              <button type="button" class="fmt-btn" data-fmt="csv">CSV</button>
+              <button type="button" class="fmt-btn" data-fmt="arduino">#define</button>
+              <button type="button" class="fmt-btn" data-fmt="json">JSON</button>
+            </div>
+          </div>
+
+          <div class="output-options">
+            <label class="toggle-inline">
+              <input type="checkbox" id="chkIncludeEmpty" />
+              <span>Sertakan pin yang sudah dicek kosong</span>
+            </label>
+          </div>
+
+          <textarea
+            id="plainTextOutput"
+            class="output-textarea"
+            spellcheck="false"
+            aria-label="Output Plain Text Pemetaan Pin Relay"
+          ></textarea>
+
+          <div class="output-actions">
+            <button type="button" class="btn btn-copy flex-1" id="btnCopyOutput">
+              📋 Salin Plain Text
+            </button>
+            <button type="button" class="btn btn-secondary" id="btnDownloadOutput" title="Unduh hasil sebagai file teks">
+              ⬇ Unduh
+            </button>
+            <button type="button" class="btn btn-ghost danger-text" id="btnClearAll" title="Hapus seluruh catatan pemetaan">
+              🗑
+            </button>
+          </div>
+        </section>
+
+        <!-- Serial Monitor Ringkas (Collapsible) -->
+        <details class="card card-console" id="consoleDetails">
+          <summary class="console-summary">
+            <span>Serial Monitor &amp; Log</span>
+            <span class="badge badge-subtle" id="logCountBadge">0</span>
+          </summary>
+          <div class="console-body">
+            <div class="console-log" id="serialLog"></div>
+            <form class="console-input-row" id="rawCmdForm">
+              <input type="text" id="rawCmdInput" class="text-input compact mono" placeholder="Kirim perintah manual (mis: INFO, PULSE 25 800 LOW)" />
+              <button type="submit" class="btn btn-xs btn-secondary">Kirim</button>
+            </form>
+          </div>
+        </details>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

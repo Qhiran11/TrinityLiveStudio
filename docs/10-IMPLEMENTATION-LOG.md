@@ -15,7 +15,7 @@ Dokumen ini menjadi catatan teknis berjalan (*living record*) untuk setiap fase 
 | **Fase 4** | `crates/iot-security` (RSA-4096, Authenticode, Updater) & `crates/iot-connector-bin` (Sidecar NDJSON) + User Guide v1.1 | **Selesai** | `fmt` PASS · `clippy -D warnings` 0 warning · **8/8 tests PASS** (Total workspace: **42/42 PASS**) · User Guide v1.1 `CLEAN_ZERO_LEAKS` |
 | **Fase 5** | `crates/iot-app` (Desktop GUI `egui`/`eframe` Minimalis — 4 Halaman + 5 Dialog) & User Guide v1.2 | **Selesai** | `fmt` PASS · `clippy -D warnings` 0 warning · **1/1 test PASS** (Total workspace: **43/43 PASS**) · `trinity-live-studio.exe` terkompilasi · User Guide v1.2 `CLEAN_ZERO_LEAKS` |
 | **Fase 6** | Integrasi End-to-End, Parity QA 24-Poin, 60-Min Soak Test & Panduan HIL (`docs/11`) | **Selesai** | `fmt` PASS · `clippy -D warnings` 0 warning · **3/3 E2E/Soak/Audit tests PASS** (Total workspace: **46/46 PASS**) |
-| **Fase 7** | Windows Packaging (`build.rs` PE `VS_VERSION_INFO`), `trinity-sign-tool`, Skrip Build/Sign, CI/CD & Auto-Bot + User Guide v2.0 | **Selesai** | **47/47 tests PASS** · Release GUI **11,09 MB** · Sidecar **3,75 MB** (`--self-check` PASS) · Bundel ZIP **8,07 MB** · PE `VersionInfo` terverifikasi · User Guide v2.0 `CLEAN_ZERO_LEAKS` |
+| **Fase 7** | Windows Packaging (`build.rs` PE `VS_VERSION_INFO`), `trinity-sign-tool`, Skrip Build/Sign, CI/CD & Auto-Bot + User Guide v2.0 | **Selesai** | **48/48 tests PASS** · Live TikTok WebSocket terverifikasi · Release GUI **11,09 MB** · Sidecar **3,75 MB** (`--self-check` PASS) · Bundel ZIP **8,07 MB** · User Guide v2.0 `CLEAN_ZERO_LEAKS` |
 
 ---
 

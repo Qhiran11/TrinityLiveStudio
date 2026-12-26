@@ -1,0 +1,12 @@
+# Python bytecode & local virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+
+# Arduino build outputs
+*.bin
+*.elf
+*.map
+build/

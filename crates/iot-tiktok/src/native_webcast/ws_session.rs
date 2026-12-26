@@ -8,13 +8,14 @@
 //!   (`payload_type="hb"`) setiap 5–10 detik.
 //! - Mengirim `ack` saat `need_ack == true` dan mendukung pembatalan bersih via `CancellationToken`.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet, VecDeque};
 use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
 use prost::Message;
 use tokio::sync::mpsc;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+use tokio_tungstenite::tungstenite::error::ProtocolError;
 use tokio_tungstenite::tungstenite::http::HeaderValue;
 use tokio_tungstenite::tungstenite::Message as WsMessage;
 use tokio_util::sync::CancellationToken;
@@ -23,7 +24,7 @@ use url::form_urlencoded;
 
 use crate::error::TikTokError;
 use crate::native_webcast::proto_min::{
-    build_ack_frame, build_enter_room_frame, build_heartbeat_frame, decode_fetch_events,
+    build_ack_frame, build_enter_room_frame, build_heartbeat_frame, decode_fetch_events_with_ids,
     extract_fetch_result, ProtoMessageFetchResult, WebcastPushFrame,
 };
 use crate::native_webcast::signer::{format_cookie_header, SignedWebcastHandshake};
@@ -100,6 +101,71 @@ fn parse_ping_interval_secs(handshake_options: Option<&str>, fallback_secs: u64)
     fallback_secs.max(1)
 }
 
+fn build_ws_request(
+    uri: &str,
+    cookie_str: &str,
+    config: &ProtocolConfig,
+    include_subprotocol: bool,
+) -> Result<tokio_tungstenite::tungstenite::http::Request<()>, TikTokError> {
+    let mut request = uri
+        .into_client_request()
+        .map_err(|e| TikTokError::WebSocket(format!("gagal membangun request WS: {e}")))?;
+
+    if !cookie_str.is_empty() {
+        let val = HeaderValue::from_str(cookie_str)
+            .map_err(|e| TikTokError::WebSocket(format!("header Cookie tidak valid: {e}")))?;
+        request.headers_mut().insert("Cookie", val);
+    }
+
+    let ua_val = HeaderValue::from_str(&config.user_agent)
+        .map_err(|e| TikTokError::WebSocket(format!("header User-Agent tidak valid: {e}")))?;
+    request.headers_mut().insert("User-Agent", ua_val);
+
+    if include_subprotocol && !config.ws_subprotocol.is_empty() {
+        let proto_val = HeaderValue::from_str(&config.ws_subprotocol)
+            .map_err(|e| TikTokError::WebSocket(format!("subprotocol WS tidak valid: {e}")))?;
+        request
+            .headers_mut()
+            .insert("Sec-WebSocket-Protocol", proto_val);
+    }
+
+    Ok(request)
+}
+
+/// Cache ring-buffer terbatas untuk mencegah duplikasi pesan awal / redelivery dari server TikTok.
+struct SeenMsgIds {
+    set: HashSet<i64>,
+    order: VecDeque<i64>,
+    capacity: usize,
+}
+
+impl SeenMsgIds {
+    fn new(capacity: usize) -> Self {
+        Self {
+            set: HashSet::with_capacity(capacity),
+            order: VecDeque::with_capacity(capacity),
+            capacity: capacity.max(1),
+        }
+    }
+
+    /// Mengembalikan `true` jika `msg_id` baru (atau `0` sehingga tidak disaring).
+    fn insert_if_new(&mut self, msg_id: i64) -> bool {
+        if msg_id == 0 {
+            return true;
+        }
+        if !self.set.insert(msg_id) {
+            return false;
+        }
+        self.order.push_back(msg_id);
+        if self.order.len() > self.capacity {
+            if let Some(oldest) = self.order.pop_front() {
+                self.set.remove(&oldest);
+            }
+        }
+        true
+    }
+}
+
 /// Membuka koneksi WebSocket Webcast dan mengalirkan seluruh [`TikTokEvent`] ke `tx`.
 pub async fn connect_and_stream(
     unique_id: &str,
@@ -112,31 +178,25 @@ pub async fn connect_and_stream(
     let uri = build_webcast_uri(&handshake.initial_response, config, room_id)?;
     debug!(uri = %uri, "Menghubungkan WebSocket Webcast TikTok");
 
-    let mut request = uri
-        .as_str()
-        .into_client_request()
-        .map_err(|e| TikTokError::WebSocket(format!("gagal membangun request WS: {e}")))?;
-
     let cookie_str = format_cookie_header(&handshake.cookies);
-    if !cookie_str.is_empty() {
-        let val = HeaderValue::from_str(&cookie_str)
-            .map_err(|e| TikTokError::WebSocket(format!("header Cookie tidak valid: {e}")))?;
-        request.headers_mut().insert("Cookie", val);
-    }
+    let try_with_subproto = !config.ws_subprotocol.is_empty();
+    let request = build_ws_request(&uri, &cookie_str, config, try_with_subproto)?;
 
-    let ua_val = HeaderValue::from_str(&config.user_agent)
-        .map_err(|e| TikTokError::WebSocket(format!("header User-Agent tidak valid: {e}")))?;
-    request.headers_mut().insert("User-Agent", ua_val);
+    let first_attempt = tokio_tungstenite::connect_async(request).await;
+    let connect_result = match first_attempt {
+        Err(tokio_tungstenite::tungstenite::Error::Protocol(
+            ProtocolError::SecWebSocketSubProtocolError(_),
+        )) if try_with_subproto => {
+            debug!(
+                "Server Webcast tidak meng-echo Sec-WebSocket-Protocol; mengulang koneksi tanpa header subprotocol"
+            );
+            let fallback_req = build_ws_request(&uri, &cookie_str, config, false)?;
+            tokio_tungstenite::connect_async(fallback_req).await
+        }
+        other => other,
+    };
 
-    if !config.ws_subprotocol.is_empty() {
-        let proto_val = HeaderValue::from_str(&config.ws_subprotocol)
-            .map_err(|e| TikTokError::WebSocket(format!("subprotocol WS tidak valid: {e}")))?;
-        request
-            .headers_mut()
-            .insert("Sec-WebSocket-Protocol", proto_val);
-    }
-
-    let (ws_stream, response) = match tokio_tungstenite::connect_async(request).await {
+    let (ws_stream, response) = match connect_result {
         Ok(pair) => pair,
         Err(tokio_tungstenite::tungstenite::Error::Http(resp)) => {
             let status = resp.status().as_u16();
@@ -176,8 +236,13 @@ pub async fn connect_and_stream(
         .await
         .map_err(|e| TikTokError::WebSocket(format!("gagal mengirim im_enter_room: {e}")))?;
 
-    // Emit pesan awal (jika ada di initial_response)
-    for ev in decode_fetch_events(&handshake.initial_response) {
+    let mut seen_ids = SeenMsgIds::new(512);
+
+    // Emit pesan awal (jika ada di initial_response) sambil mencatat msg_id agar tidak dobel
+    for (msg_id, ev) in decode_fetch_events_with_ids(&handshake.initial_response) {
+        if !seen_ids.insert_if_new(msg_id) {
+            continue;
+        }
         if tx.send(ev).await.is_err() {
             return Ok(());
         }
@@ -219,6 +284,7 @@ pub async fn connect_and_stream(
                             &raw,
                             &mut ws_sink,
                             &tx,
+                            &mut seen_ids,
                         ).await? {
                             let _ = ws_sink.send(WsMessage::Close(None)).await;
                             disconnect_reason = stop_reason;
@@ -230,6 +296,7 @@ pub async fn connect_and_stream(
                             text.as_bytes(),
                             &mut ws_sink,
                             &tx,
+                            &mut seen_ids,
                         ).await? {
                             let _ = ws_sink.send(WsMessage::Close(None)).await;
                             disconnect_reason = stop_reason;
@@ -268,6 +335,7 @@ async fn handle_binary_frame<S>(
     raw: &[u8],
     ws_sink: &mut S,
     tx: &mpsc::Sender<TikTokEvent>,
+    seen_ids: &mut SeenMsgIds,
 ) -> Result<Option<String>, TikTokError>
 where
     S: SinkExt<WsMessage, Error = tokio_tungstenite::tungstenite::Error> + Unpin,
@@ -302,7 +370,10 @@ where
         }
     }
 
-    for ev in decode_fetch_events(&fetch_result) {
+    for (msg_id, ev) in decode_fetch_events_with_ids(&fetch_result) {
+        if !seen_ids.insert_if_new(msg_id) {
+            continue;
+        }
         let ended = matches!(ev, TikTokEvent::StreamEnded);
         if tx.send(ev).await.is_err() {
             return Ok(Some("Penerima event ditutup.".to_string()));

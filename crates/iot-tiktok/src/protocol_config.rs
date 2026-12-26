@@ -37,7 +37,7 @@ pub struct ProtocolConfig {
     pub ws_client_params: BTreeMap<String, String>,
     /// String query tambahan di ujung URI WebSocket (mis. `&version_code=270000`).
     pub ws_params_append_str: String,
-    /// Subprotocol WebSocket (default: `echo-protocol`).
+    /// Subprotocol WebSocket (default kosong karena server Webcast TikTok tidak selalu meng-echo `Sec-WebSocket-Protocol`).
     pub ws_subprotocol: String,
     /// Aktifkan kompresi gzip pada WebSocket Webcast.
     pub compress_ws_events: bool,
@@ -133,7 +133,7 @@ impl Default for ProtocolConfig {
             web_client_params: web_params,
             ws_client_params: ws_params,
             ws_params_append_str: "&version_code=270000".to_string(),
-            ws_subprotocol: "echo-protocol".to_string(),
+            ws_subprotocol: String::new(),
             compress_ws_events: true,
             default_ping_interval_secs: 5,
             http_timeout_secs: 15,

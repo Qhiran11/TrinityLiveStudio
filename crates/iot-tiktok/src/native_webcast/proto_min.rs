@@ -293,11 +293,21 @@ pub fn extract_fetch_result(
 
 /// Menerjemahkan batch pesan biner di dalam [`ProtoMessageFetchResult`] menjadi daftar [`TikTokEvent`].
 pub fn decode_fetch_events(fetch_result: &ProtoMessageFetchResult) -> Vec<TikTokEvent> {
+    decode_fetch_events_with_ids(fetch_result)
+        .into_iter()
+        .map(|(_, ev)| ev)
+        .collect()
+}
+
+/// Menerjemahkan batch pesan beserta `msg_id` untuk deduplikasi paket ulang saat masuk room.
+pub fn decode_fetch_events_with_ids(
+    fetch_result: &ProtoMessageFetchResult,
+) -> Vec<(i64, TikTokEvent)> {
     let mut events = Vec::new();
 
     for msg in &fetch_result.messages {
         if let Some(ev) = decode_single_message(msg) {
-            events.push(ev);
+            events.push((msg.msg_id, ev));
         }
     }
 
