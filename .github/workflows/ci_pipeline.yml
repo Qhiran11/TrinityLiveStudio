@@ -97,8 +97,10 @@ jobs:
           try {
               if ($env:CODESIGN_PFX_BASE64 -and $env:CODESIGN_PFX_PASSWORD) {
                   New-Item -ItemType Directory -Path "certs" -Force | Out-Null
-                  [System.IO.File]::WriteAllBytes("certs/ci_codesign.pfx", [System.Convert]::FromBase64String($env:CODESIGN_PFX_BASE64))
-                  ./scripts/build_desktop.ps1 -SkipTests -PfxPath "certs/ci_codesign.pfx" -SignPassword $env:CODESIGN_PFX_PASSWORD
+                  $pfxOut = Join-Path (Get-Location) "certs\ci_codesign.pfx"
+                  $cleanB64 = ($env:CODESIGN_PFX_BASE64 -replace '\s', '')
+                  [System.IO.File]::WriteAllBytes($pfxOut, [System.Convert]::FromBase64String($cleanB64))
+                  ./scripts/build_desktop.ps1 -SkipTests -PfxPath $pfxOut -SignPassword $env:CODESIGN_PFX_PASSWORD
               } else {
                   Write-Host "[INFO] CODESIGN_PFX_BASE64 secret belum diatur - membangun paket rilis tanpa Authenticode CI signing."
                   ./scripts/build_desktop.ps1 -SkipTests -SkipSign

@@ -203,6 +203,10 @@ fn query_windows_authenticode(target: &Path, exe_sha256: String) -> Authenticode
             AuthenticodeStatus::SelfSignedIntact,
             "Integritas biner .exe UTUH & ditandatangani oleh pembuat (Self-Signed).".to_string(),
         ),
+        _ if signer_subject.is_empty() => (
+            AuthenticodeStatus::Unsigned,
+            "File .exe belum ditandatangani dengan Windows Authenticode.".to_string(),
+        ),
         _ => {
             let msg = get_str("status_message");
             (

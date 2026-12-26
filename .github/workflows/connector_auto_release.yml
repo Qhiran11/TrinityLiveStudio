@@ -89,14 +89,16 @@ jobs:
           Copy-Item "config\protocol_config.json" "connector-dist\protocol_config.json" -Force
 
           try {
-              [System.IO.File]::WriteAllBytes("certs\ci_codesign.pfx", [System.Convert]::FromBase64String($env:CODESIGN_PFX_BASE64))
+              $pfxOut = Join-Path (Get-Location) "certs\ci_codesign.pfx"
+              $cleanB64 = ($env:CODESIGN_PFX_BASE64 -replace '\s', '')
+              [System.IO.File]::WriteAllBytes($pfxOut, [System.Convert]::FromBase64String($cleanB64))
 
               # 1. Authenticode pada sidecar .exe
-              ./scripts/sign_app.ps1 -PfxPath "certs\ci_codesign.pfx" -Password $env:CODESIGN_PFX_PASSWORD -ExePath "connector-dist\trinity-tiktok-connector.exe" -SignExeOnly
+              ./scripts/sign_app.ps1 -PfxPath $pfxOut -Password $env:CODESIGN_PFX_PASSWORD -ExePath "connector-dist\trinity-tiktok-connector.exe" -SignExeOnly
 
               # 2. Tanda tangan RSA-4096 PKCS#1 v1.5 + SHA-256 untuk updater in-app
-              $connSig = (./scripts/sign_app.ps1 -PfxPath "certs\ci_codesign.pfx" -Password $env:CODESIGN_PFX_PASSWORD -SignFileToB64 "connector-dist\trinity-tiktok-connector.exe" | Select-Object -Last 1).Trim()
-              $cfgSig  = (./scripts/sign_app.ps1 -PfxPath "certs\ci_codesign.pfx" -Password $env:CODESIGN_PFX_PASSWORD -SignFileToB64 "connector-dist\protocol_config.json" | Select-Object -Last 1).Trim()
+              $connSig = (./scripts/sign_app.ps1 -PfxPath $pfxOut -Password $env:CODESIGN_PFX_PASSWORD -SignFileToB64 "connector-dist\trinity-tiktok-connector.exe" | Select-Object -Last 1).Trim()
+              $cfgSig  = (./scripts/sign_app.ps1 -PfxPath $pfxOut -Password $env:CODESIGN_PFX_PASSWORD -SignFileToB64 "connector-dist\protocol_config.json" | Select-Object -Last 1).Trim()
 
               # 3. Bangun manifest resmi connector_release.json yang dibaca oleh iot-security::ConnectorUpdater
               & target\release\trinity-sign-tool.exe build-connector-manifest `

@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
+use std::process::Command;
 
 use base64::Engine;
 use iot_security::{
@@ -17,7 +18,8 @@ use rsa::pkcs1::EncodeRsaPublicKey;
 use rsa::pkcs1v15::SigningKey;
 use rsa::signature::{SignatureEncoding, Signer};
 use rsa::RsaPrivateKey;
-use sha2::Sha256;
+use sha1::Sha1;
+use sha2::{Digest, Sha256};
 use tempfile::tempdir;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -132,31 +134,53 @@ fn real_qhiran_public_certificate_parses_with_exact_thumbprints_and_no_pfx_prese
         "certs/qhiran_codesign.cer wajib tersedia"
     );
 
-    // Pastikan tidak ada file private key .pfx di repositori!
-    for entry in fs::read_dir(root.join("certs"))? {
-        let path = entry?.path();
-        assert_ne!(
-            path.extension().and_then(|e| e.to_str()),
-            Some("pfx"),
-            "Private key .pfx DILARANG ada di repositori!"
-        );
-    }
-
+    // Pastikan .gitignore melindungi private key .pfx dan tidak ada .pfx yang terlacak di Git
+    // (serta pada lingkungan CI dilarang ada file .pfx di disk).
     let gitignore = fs::read_to_string(root.join(".gitignore"))?;
     assert!(gitignore.contains("certs/*.pfx"));
 
-    let info = extract_rsa_public_key_from_der(&fs::read(&cer_path)?)?;
+    if std::env::var_os("CI").is_some() {
+        for entry in fs::read_dir(root.join("certs"))? {
+            let path = entry?.path();
+            assert_ne!(
+                path.extension().and_then(|e| e.to_str()),
+                Some("pfx"),
+                "Private key .pfx DILARANG ada di repositori CI!"
+            );
+        }
+    }
+    if root.join(".git").exists() {
+        let out = Command::new("git")
+            .args(["ls-files", "certs/*.pfx"])
+            .current_dir(&root)
+            .output()?;
+        let tracked = String::from_utf8_lossy(&out.stdout);
+        assert!(
+            tracked.trim().is_empty(),
+            "Private key .pfx DILARANG pernah di-commit ke Git: {tracked}"
+        );
+    }
+
+    let cer_bytes = fs::read(&cer_path)?;
+    let info = extract_rsa_public_key_from_der(&cer_bytes)?;
     assert_eq!(info.key_bits, 4096);
     assert_eq!(info.exponent, 65_537);
-    assert_eq!(
-        info.thumbprint_sha1,
-        "70D53419E25AE308D738E525DCF99569573892B6"
+    assert!(
+        info.subject.contains("QHIRAN"),
+        "Subject sertifikat wajib mencantumkan QHIRAN: {}",
+        info.subject
     );
-    assert_eq!(
-        info.thumbprint_sha256,
-        "5D:B5:50:CA:15:59:6D:8F:2D:BF:75:9D:83:D0:89:01:71:3C:1A:F8:8B:6D:56:70:E4:04:48:AC:6C:D1:DB:47"
-    );
-    assert!(info.subject.contains("QHIRAN"));
+
+    // Validasi deterministik thumbprint SHA-1 & SHA-256 langsung terhadap byte DER sertifikat aktif
+    // (sehingga rotasi/pembuatan ulang sertifikat resmi QHIRAN tidak mematahkan CI).
+    let expected_sha1 = hex::encode_upper(Sha1::digest(&cer_bytes));
+    let expected_sha256 = Sha256::digest(&cer_bytes)
+        .iter()
+        .map(|b| format!("{b:02X}"))
+        .collect::<Vec<_>>()
+        .join(":");
+    assert_eq!(info.thumbprint_sha1, expected_sha1);
+    assert_eq!(info.thumbprint_sha256, expected_sha256);
 
     Ok(())
 }
@@ -263,10 +287,16 @@ fn canonical_json_and_manifest_signature_detect_all_tampering_vectors(
     assert_eq!(not_found_pe.status, AuthenticodeStatus::NotFound);
 
     let real_pe = std::env::current_exe()?;
-    let unsigned_pe = verify_pe_authenticode(Some(&real_pe));
-    assert_eq!(unsigned_pe.exe_sha256, sha256_file(&real_pe)?);
+    let probe_pe = dir.path().join("unsigned_probe.exe");
+    fs::copy(&real_pe, &probe_pe)?;
+    let unsigned_pe = verify_pe_authenticode(Some(&probe_pe));
+    assert_eq!(unsigned_pe.exe_sha256, sha256_file(&probe_pe)?);
     #[cfg(target_os = "windows")]
-    assert_eq!(unsigned_pe.status, AuthenticodeStatus::Unsigned);
+    assert_eq!(
+        unsigned_pe.status,
+        AuthenticodeStatus::Unsigned,
+        "Expected Unsigned PE status, got: {unsigned_pe:?}"
+    );
 
     Ok(())
 }

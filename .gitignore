@@ -21,6 +21,7 @@ connectors/
 *.db-shm
 
 # IDE & OS temporary files
+.logs/
 .vscode/
 .idea/
 *.swp

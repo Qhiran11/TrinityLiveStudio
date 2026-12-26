@@ -792,16 +792,30 @@ fn release_readiness_parity_assets_firmware_cert_and_gitignore_security_audit(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let root = workspace_root();
 
-    // 1. Verifikasi sertifikat publik RSA-4096 QHIRAN & nol berkas .pfx di repo
+    // 1. Verifikasi sertifikat publik RSA-4096 QHIRAN & proteksi private key .pfx
     let cer_path = root.join("certs").join("qhiran_codesign.cer");
     assert!(cer_path.is_file(), "certs/qhiran_codesign.cer wajib ada");
     let cer_bytes = std::fs::read(&cer_path)?;
     let cert_info = extract_rsa_public_key_from_der(&cer_bytes)?;
     assert_eq!(cert_info.key_bits, 4096);
-    assert!(
-        !root.join("certs").join("qhiran_codesign.pfx").exists(),
-        "Private key .pfx TIDAK BOLEH ada di workspace git"
-    );
+
+    if std::env::var_os("CI").is_some() {
+        assert!(
+            !root.join("certs").join("qhiran_codesign.pfx").exists(),
+            "Private key .pfx TIDAK BOLEH ada di workspace CI"
+        );
+    }
+    if root.join(".git").exists() {
+        let out = std::process::Command::new("git")
+            .args(["ls-files", "certs/*.pfx"])
+            .current_dir(&root)
+            .output()?;
+        let tracked = String::from_utf8_lossy(&out.stdout);
+        assert!(
+            tracked.trim().is_empty(),
+            "Private key .pfx TIDAK BOLEH ter-commit ke Git: {tracked}"
+        );
+    }
 
     let gitignore = std::fs::read_to_string(root.join(".gitignore"))?;
     assert!(
