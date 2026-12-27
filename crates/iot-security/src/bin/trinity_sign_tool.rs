@@ -13,11 +13,10 @@ use iot_security::{
     sha256_file, verify_author_manifest, AuthorManifestEnvelope, ConnectorReleaseManifest,
 };
 
+/// Daftar berkas eksternal terpantau yang hadir baik di repositori maupun bundel rilis `dist/`
+/// (aset visual `logo.png`/`app-icon.ico`/`splash.gif` sudah tertanam langsung di biner `.exe`
+/// dan dilindungi oleh Windows PE Authenticode SHA-256).
 const TRACKED_INTEGRITY_FILES: &[&str] = &[
-    "assets/logo.png",
-    "assets/logo.svg",
-    "assets/app-icon.ico",
-    "assets/splash.gif",
     "certs/qhiran_codesign.cer",
     "config/protocol_config.json",
     "firmware/ArduinoTiktokLive/ArduinoTiktokLive.ino",
