@@ -14,17 +14,75 @@
 .EXAMPLE
     .\scripts\build_desktop.ps1
     .\scripts\build_desktop.ps1 -SignPassword "PasswordPFXAnda"
+    .\scripts\build_desktop.ps1 -SignPassword "PasswordLama" -Repassword
+    .\scripts\build_desktop.ps1 -SignPassword "PasswordLama" -NewSignPassword "PasswordBaru"
+    .\scripts\build_desktop.ps1 -Repassword -ResetCertIfForgot -NewSignPassword "PasswordBaru"
     .\scripts\build_desktop.ps1 -SkipTests
 #>
 
 param(
     [string]$PfxPath = "certs\qhiran_codesign.pfx",
     [string]$SignPassword = "",
+    [string]$NewSignPassword = "",
+    [switch]$Repassword,
+    [switch]$ResetCertIfForgot,
     [switch]$SkipTests,
     [switch]$SkipSign
 )
 
 $ErrorActionPreference = "Stop"
+
+function Read-SecretPrompt {
+    param([string]$PromptText)
+    $sec = Read-Host $PromptText -AsSecureString
+    $bstr = [System.Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)
+    try {
+        return [System.Runtime.InteropServices.Marshal]::PtrToStringAuto($bstr)
+    } finally {
+        [System.Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
+    }
+}
+
+function Read-ConfirmedNewPassword {
+    param([string]$ExplicitNewPassword)
+    if ($ExplicitNewPassword) {
+        if ($ExplicitNewPassword.Length -lt 6) {
+            throw "Password PFX baru minimal 6 karakter."
+        }
+        return $ExplicitNewPassword
+    }
+    while ($true) {
+        $pw1 = Read-SecretPrompt "Masukkan password PFX BARU (minimal 6 karakter)"
+        if (-not $pw1 -or $pw1.Length -lt 6) {
+            Write-Host "[ERR] Password minimal 6 karakter. Coba lagi." -ForegroundColor Red
+            continue
+        }
+        $pw2 = Read-SecretPrompt "Konfirmasi ulang password PFX BARU"
+        if ($pw1 -ne $pw2) {
+            Write-Host "[ERR] Konfirmasi password tidak cocok. Coba lagi." -ForegroundColor Red
+            continue
+        }
+        return $pw1
+    }
+}
+
+function Try-LoadPfxCertificate {
+    param(
+        [string]$ResolvedPath,
+        [string]$CandidatePassword
+    )
+    $flags = [System.Security.Cryptography.X509Certificates.X509KeyStorageFlags]::Exportable -bor `
+             [System.Security.Cryptography.X509Certificates.X509KeyStorageFlags]::PersistKeySet
+    try {
+        $c = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($ResolvedPath, $CandidatePassword, $flags)
+        if (-not $c.HasPrivateKey) {
+            return $null
+        }
+        return $c
+    } catch {
+        return $null
+    }
+}
 
 # Baca versi dari Cargo.toml workspace
 $cargoToml = Get-Content "Cargo.toml" -Raw
@@ -35,6 +93,89 @@ Write-Host "==============================================================" -For
 Write-Host "  Trinity Live Studio v$appVersion - Pure Rust Release Builder" -ForegroundColor Cyan
 Write-Host "  Engineered by Muh. Qhiran. N (QHIRAN Studio)" -ForegroundColor DarkGray
 Write-Host "==============================================================" -ForegroundColor Cyan
+
+# ==============================================================================
+# [0/5] Validasi & Repassword Sertifikat PFX (dijalankan SEBELUM build agar cepat
+#       & menjamin certs\qhiran_codesign.cer yang di-embed selalu sinkron!)
+# ==============================================================================
+$effectivePw = if ($SignPassword) { $SignPassword } else { $env:CODESIGN_PFX_PASSWORD }
+$wantRepassword = $Repassword -or (-not [string]::IsNullOrEmpty($NewSignPassword)) -or $ResetCertIfForgot
+
+if ($wantRepassword -and $SkipSign) {
+    Write-Host "[INFO] -Repassword tetap dijalankan sebelum melewati tahap signing (-SkipSign)." -ForegroundColor Yellow
+}
+
+if ($wantRepassword) {
+    Write-Host "`n=== [0/5] Ganti / Reset Password Sertifikat PFX ===" -ForegroundColor Cyan
+    $pfxDir = Split-Path -Parent $PfxPath
+    if (-not $pfxDir) { $pfxDir = "certs" }
+
+    if ($ResetCertIfForgot -or (-not (Test-Path $PfxPath))) {
+        if (-not (Test-Path $PfxPath)) {
+            Write-Host "[INFO] File PFX belum ditemukan di '$PfxPath'. Membuat sertifikat baru..." -ForegroundColor Yellow
+        } else {
+            Write-Host "[WARN] Membuat ulang pasangan sertifikat (.pfx + .cer) baru (sidik jari akan berubah)..." -ForegroundColor Yellow
+        }
+        $freshPw = Read-ConfirmedNewPassword -ExplicitNewPassword $NewSignPassword
+        & .\scripts\create_codesign_cert.ps1 -OutDir $pfxDir -Password $freshPw -Force
+        if (-not $? -or -not (Test-Path $PfxPath)) { throw "Gagal membuat ulang sertifikat PFX!" }
+        $effectivePw = $freshPw
+    } else {
+        $resolvedPfx = (Resolve-Path $PfxPath).Path
+        $oldPw = $effectivePw
+        if (-not $oldPw) {
+            $oldPw = Read-SecretPrompt "Masukkan password PFX LAMA ($PfxPath) [kosongkan jika lupa]"
+        }
+
+        $loadedCert = if ($oldPw) { Try-LoadPfxCertificate -ResolvedPath $resolvedPfx -CandidatePassword $oldPw } else { $null }
+
+        if ($null -ne $loadedCert) {
+            $newPw = Read-ConfirmedNewPassword -ExplicitNewPassword $NewSignPassword
+            $newPfxBytes = $loadedCert.Export([System.Security.Cryptography.X509Certificates.X509ContentType]::Pfx, $newPw)
+            $tmpPfx = Join-Path ([System.IO.Path]::GetTempPath()) ("qhiran_repass_" + [Guid]::NewGuid().ToString("N") + ".pfx")
+            try {
+                [System.IO.File]::WriteAllBytes($tmpPfx, $newPfxBytes)
+                # Verifikasi berkas baru bisa dibuka dengan password baru sebelum menimpa aslinya
+                $verifyNew = Try-LoadPfxCertificate -ResolvedPath $tmpPfx -CandidatePassword $newPw
+                if ($null -eq $verifyNew) {
+                    throw "Verifikasi file PFX baru gagal; file PFX lama tidak diubah."
+                }
+                Copy-Item -Path $tmpPfx -Destination $resolvedPfx -Force
+                Write-Host "[OK] Password PFX berhasil diganti! Kunci RSA & Thumbprint tetap sama: $($loadedCert.Thumbprint)" -ForegroundColor Green
+                $effectivePw = $newPw
+            } finally {
+                Remove-Item $tmpPfx -Force -ErrorAction SilentlyContinue
+            }
+        } else {
+            Write-Host "[WARN] Password PFX lama tidak cocok atau kosong." -ForegroundColor Yellow
+            Write-Host "       File .pfx terenkripsi kriptografi dan tidak dapat dibuka tanpa password lama." -ForegroundColor Yellow
+            $ans = Read-Host "Buat ulang sertifikat .pfx + .cer BARU dengan password baru? (Y/N)"
+            if ($ans -match '^(y|ya|yes)$') {
+                $freshPw = Read-ConfirmedNewPassword -ExplicitNewPassword $NewSignPassword
+                & .\scripts\create_codesign_cert.ps1 -OutDir $pfxDir -Password $freshPw -Force
+                if (-not $? -or -not (Test-Path $PfxPath)) { throw "Gagal membuat ulang sertifikat PFX!" }
+                $effectivePw = $freshPw
+            } else {
+                throw "Repassword dibatalkan karena password PFX lama tidak cocok."
+            }
+        }
+    }
+} elseif ((-not $SkipSign) -and (Test-Path $PfxPath) -and $effectivePw) {
+    # Validasi cepat password sebelum membuang waktu kompilasi release
+    $resolvedPfx = (Resolve-Path $PfxPath).Path
+    $checkCert = Try-LoadPfxCertificate -ResolvedPath $resolvedPfx -CandidatePassword $effectivePw
+    $retry = 0
+    while ($null -eq $checkCert -and $retry -lt 2) {
+        $retry++
+        Write-Host "[ERR] Password PFX tidak cocok untuk '$PfxPath' (percobaan $retry/2)." -ForegroundColor Red
+        $effectivePw = Read-SecretPrompt "Masukkan ulang password PFX (atau tekan Enter untuk lanjut tanpa signing)"
+        if (-not $effectivePw) { break }
+        $checkCert = Try-LoadPfxCertificate -ResolvedPath $resolvedPfx -CandidatePassword $effectivePw
+    }
+    if ($effectivePw -and $null -eq $checkCert) {
+        throw "Password PFX tetap tidak cocok. Jalankan dengan -Repassword -ResetCertIfForgot jika lupa password lama."
+    }
+}
 
 if (-not $SkipTests) {
     Write-Host "`n=== [1/5] Quality Gate: rustfmt, clippy & cargo test ===" -ForegroundColor Cyan
@@ -66,7 +207,6 @@ if ($LASTEXITCODE -ne 0) { throw "Sidecar --self-check gagal!" }
 Write-Host "  Self-check: $selfCheckOut" -ForegroundColor Green
 
 $canSign = (-not $SkipSign) -and (Test-Path $PfxPath)
-$effectivePw = if ($SignPassword) { $SignPassword } else { $env:CODESIGN_PFX_PASSWORD }
 
 if ($canSign -and $effectivePw) {
     Write-Host "`n=== [4/5] Penandatanganan Kriptografi RSA-4096 & Authenticode ===" -ForegroundColor Cyan

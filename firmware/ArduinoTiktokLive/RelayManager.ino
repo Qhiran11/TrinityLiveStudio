@@ -57,7 +57,44 @@ struct RelayTestState {
 
 RelayRule relayRules[MAX_RELAYS];
 size_t relayRuleCount = 0;
-RelayTestState relayTestState = { false, -1, true, 0 };
+RelayTestState relayTestState = { false, -1, false, 0 };
+
+// Konfigurasi bawaan 12 channel aktual (Active-HIGH / Jumper posisi H) saat NVS belum diisi:
+//   Modul 1 [12V]: GPIO 22, 21, 18, 19 (Valve 1-4)
+//   Modul 2 [12V]: GPIO 27, 14, 13, 23 (Valve 5-7 + Cadangan M2-CH4)
+//   Modul 3 [5V ]: GPIO 32, 33, 25, 26 (Pingpong, Gelembung, Sprayer, Sirene)
+struct DefaultRelaySpec {
+  const char* id;
+  const char* name;
+  int pin;
+  bool activeLow;
+  const char* eventType;
+  uint32_t minThreshold;
+  uint32_t durationMs;
+  uint32_t cooldownMs;
+  uint32_t maxDurationMs;
+  const char* spamMode;
+  uint8_t maxQueue;
+};
+
+const DefaultRelaySpec DEFAULT_RIG_12CH_RELAYS[] = {
+  // Modul 1 [12V] — WAJIB Jumper H (activeLow = false)
+  { "valve_1",    "Valve 1",             22, false, "GIFT", 199,  1000, 1000,  3000, "IGNORE", 3 },
+  { "valve_2",    "Valve 2",             21, false, "GIFT", 100,  1000, 1000,  3000, "IGNORE", 3 },
+  { "valve_3",    "Valve 3",             18, false, "GIFT",  99,  1000, 1000,  3000, "IGNORE", 3 },
+  { "valve_4",    "Valve 4",             19, false, "GIFT",  15,   800,  800,  2400, "QUEUE",  5 },
+  // Modul 2 [12V] — WAJIB Jumper H (activeLow = false)
+  { "valve_5",    "Valve 5",             27, false, "GIFT",  10,   800,  800,  2400, "QUEUE",  5 },
+  { "valve_6",    "Valve 6",             14, false, "LIKE",  50,   800,  800,  2400, "QUEUE",  5 },
+  { "valve_7",    "Valve 7 (Tiup Balon)",13, false, "GIFT",  20,  3000, 1000, 12000, "EXTEND", 5 },
+  { "modul2_ch4", "Cadangan (M2-CH4)",   23, false, "GIFT",  50,  1000, 1000,  3000, "IGNORE", 3 },
+  // Modul 3 [5V]  — Default Jumper H (activeLow = false; dapat diubah di aplikasi)
+  { "pingpong",   "Pelontar Pingpong",   32, false, "GIFT",   5,  3000,  800, 12000, "EXTEND", 5 },
+  { "gelembung",  "Mesin Gelembung",     33, false, "GIFT",  30,  4000, 1000, 16000, "EXTEND", 5 },
+  { "sprayer",    "Sprayer / Hujan",     25, false, "GIFT", 149, 10000, 2000, 30000, "EXTEND", 3 },
+  { "sirene",     "Lampu Sirene",        26, false, "GIFT",   6,  4000, 1000, 16000, "EXTEND", 5 },
+};
+const size_t DEFAULT_RIG_12CH_COUNT = sizeof(DEFAULT_RIG_12CH_RELAYS) / sizeof(DEFAULT_RIG_12CH_RELAYS[0]);
 
 bool applyRelaysConfigJsonInternal(
   const String& jsonPayload,
@@ -229,6 +266,39 @@ bool saveRelaysToPreferences(const String& normalizedJson) {
   return written > 0;
 }
 
+void loadDefaultRig12Relays() {
+  lockRelays();
+  relayRuleCount = 0;
+  for (size_t i = 0; i < DEFAULT_RIG_12CH_COUNT && i < MAX_RELAYS; i++) {
+    const DefaultRelaySpec& spec = DEFAULT_RIG_12CH_RELAYS[i];
+    if (!isSafeOutputPin(spec.pin)) {
+      continue;
+    }
+    RelayRule& rule = relayRules[relayRuleCount];
+    memset(&rule, 0, sizeof(rule));
+    copyStrSafe(rule.id, sizeof(rule.id), spec.id);
+    copyStrSafe(rule.name, sizeof(rule.name), spec.name);
+    rule.pin = spec.pin;
+    rule.activeLow = spec.activeLow;
+    rule.enabled = true;
+    copyStrSafe(rule.eventType, sizeof(rule.eventType), spec.eventType);
+    rule.minThreshold = spec.minThreshold;
+    rule.durationMs = spec.durationMs;
+    rule.cooldownMs = spec.cooldownMs;
+    rule.maxDurationMs = spec.maxDurationMs;
+    copyStrSafe(rule.spamMode, sizeof(rule.spamMode), spec.spamMode);
+    rule.maxQueue = spec.maxQueue;
+
+    configureRelayPinOff(rule.pin, rule.activeLow);
+    relayRuleCount++;
+  }
+  unlockRelays();
+
+  Serial.print("[RELAY] Memuat template bawaan Rig 12-Ch Active-HIGH (");
+  Serial.print(relayRuleCount);
+  Serial.println(" pin OFF aman: 22,21,18,19 | 27,14,13,23 | 32,33,25,26).");
+}
+
 void initRelayManager() {
   relayRuleCount = 0;
   relayTestState.active = false;
@@ -239,7 +309,8 @@ void initRelayManager() {
 
   Preferences relayPrefs;
   if (!relayPrefs.begin("relay-config", true)) {
-    Serial.println("[RELAY] Preferences relay-config belum ada.");
+    Serial.println("[RELAY] Preferences relay-config belum ada -> memuat bawaan 12-Ch Active-HIGH.");
+    loadDefaultRig12Relays();
     return;
   }
 
@@ -247,7 +318,8 @@ void initRelayManager() {
   relayPrefs.end();
 
   if (savedJson.length() == 0) {
-    Serial.println("[RELAY] Belum ada konfigurasi relay tersimpan.");
+    Serial.println("[RELAY] Belum ada konfigurasi tersimpan -> memuat bawaan 12-Ch Active-HIGH.");
+    loadDefaultRig12Relays();
     return;
   }
 
@@ -258,8 +330,10 @@ void initRelayManager() {
     Serial.print(loadedCount);
     Serial.println(" relay dari Preferences (seluruh pin OFF aman).");
   } else {
-    Serial.print("[RELAY] Gagal memuat konfigurasi tersimpan: ");
-    Serial.println(parseErr);
+    Serial.print("[RELAY] Gagal memuat konfigurasi tersimpan (");
+    Serial.print(parseErr);
+    Serial.println(") -> memuat bawaan 12-Ch Active-HIGH.");
+    loadDefaultRig12Relays();
   }
 }
 
@@ -387,7 +461,7 @@ bool applyRelaysConfigJsonInternal(
     }
 
     rule.pin = pin;
-    rule.activeLow = obj["active_low"].isNull() ? true : obj["active_low"].as<bool>();
+    rule.activeLow = obj["active_low"].isNull() ? false : obj["active_low"].as<bool>();
     rule.enabled = obj["enabled"].isNull() ? true : obj["enabled"].as<bool>();
     copyStrSafe(rule.eventType, sizeof(rule.eventType), eventType.c_str());
     rule.minThreshold = minThreshold;
@@ -409,6 +483,21 @@ bool applyRelaysConfigJsonInternal(
 
   lockRelays();
   turnOffAllConfiguredRelays();
+
+  // Lepaskan pin lama yang sudah tidak masuk daftar baru ke INPUT agar tidak tertinggal HIGH/LOW
+  for (size_t i = 0; i < relayRuleCount; i++) {
+    int oldPin = relayRules[i].pin;
+    bool stillUsed = false;
+    for (size_t j = 0; j < tempCount; j++) {
+      if (tempRules[j].pin == oldPin) {
+        stillUsed = true;
+        break;
+      }
+    }
+    if (!stillUsed && isSafeOutputPin(oldPin)) {
+      pinMode(oldPin, INPUT);
+    }
+  }
 
   for (size_t i = 0; i < tempCount; i++) {
     relayRules[i] = tempRules[i];
@@ -476,7 +565,7 @@ bool startTestRelayFromJson(
   }
 
   int pin = doc["pin"] | -1;
-  bool activeLow = doc["active_low"].isNull() ? true : doc["active_low"].as<bool>();
+  bool activeLow = doc["active_low"].isNull() ? false : doc["active_low"].as<bool>();
   uint32_t durationMs = doc["duration_ms"] | 1000;
 
   lockRelays();

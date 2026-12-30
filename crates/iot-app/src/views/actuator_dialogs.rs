@@ -7,9 +7,9 @@ use std::fs;
 
 use eframe::egui::{self, RichText, ScrollArea};
 use iot_core::{
-    build_interactive_chaos_preset, build_simple_starter_preset, export_profile_json,
-    import_profile_json, EventType, GiftStreakMode, RelayEventRateLimiter, FORBIDDEN_PIN_REASONS,
-    SAFE_ESP32_PINS,
+    build_interactive_chaos_preset, build_rig_12ch_active_high_preset, build_simple_starter_preset,
+    export_profile_json, import_profile_json, EventType, GiftStreakMode, RelayEventRateLimiter,
+    FORBIDDEN_PIN_REASONS, SAFE_ESP32_PINS,
 };
 
 use crate::bridge::UiCommand;
@@ -147,7 +147,7 @@ fn show_profile_tools_dialog(ctx: &egui::Context, state: &mut AppState) {
     egui::Window::new("Profil, Template Siap Pakai & Mode Gift Streak")
         .open(&mut open)
         .resizable(false)
-        .default_width(500.0)
+        .default_width(560.0)
         .show(ctx, |ui| {
             ui.label(RichText::new("1. Mode Perhitungan Gift Streak (Anti Double-Fire)").strong());
             let mut streak_changed = false;
@@ -175,9 +175,22 @@ fn show_profile_tools_dialog(ctx: &egui::Context, state: &mut AppState) {
             ui.separator();
             ui.label(RichText::new("2. Template Konfigurasi Siap Pakai (100% Dapat Diedit)").strong());
             ui.add_space(4.0);
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 if ui
-                    .add(primary_button("Muat Interactive Chaos (11+14)"))
+                    .add(primary_button("Muat Rig 12-Ch Aktual (Active-HIGH)"))
+                    .clicked()
+                {
+                    let (relays, rules) = build_rig_12ch_active_high_preset();
+                    state.config.data_mut().relays = relays;
+                    state.config.data_mut().trigger_rules = rules;
+                    state.save_and_sync_config();
+                    state.push_toast(
+                        false,
+                        "Template Rig 12-Ch Aktual (Active-HIGH / Jumper H) dimuat! Tekan 'Simpan & Kirim' untuk kirim ke ESP32.",
+                    );
+                }
+                if ui
+                    .add(subtle_button("Muat Interactive Chaos (11+14)"))
                     .clicked()
                 {
                     let (relays, rules) = build_interactive_chaos_preset();
@@ -186,7 +199,7 @@ fn show_profile_tools_dialog(ctx: &egui::Context, state: &mut AppState) {
                     state.save_and_sync_config();
                     state.push_toast(
                         false,
-                        "Template Interactive Chaos (11 Output + 14 Aturan) dimuat! Tekan 'Simpan & Kirim' untuk kirim ke ESP32.",
+                        "Template Interactive Chaos (11 Output + 14 Aturan · Active-HIGH) dimuat! Tekan 'Simpan & Kirim' untuk kirim ke ESP32.",
                     );
                 }
                 if ui.add(subtle_button("Muat Starter (2+2)")).clicked() {
@@ -197,6 +210,14 @@ fn show_profile_tools_dialog(ctx: &egui::Context, state: &mut AppState) {
                     state.push_toast(false, "Template Starter (2 Output + 2 Aturan) dimuat!");
                 }
             });
+            ui.add_space(4.0);
+            ui.label(
+                RichText::new(
+                    "Peta Rig 12-Ch Aktual (Active-HIGH / Jumper H): M1 [12V] = 22, 21, 18, 19 · M2 [12V] = 27, 14, 13, 23 · M3 [5V] = 32, 33, 25, 26",
+                )
+                .size(11.0)
+                .color(TEXT_SECONDARY),
+            );
 
             ui.separator();
             ui.label(RichText::new("3. Ekspor & Impor File Profil JSON v2").strong());
@@ -273,6 +294,8 @@ fn show_wiring_guide_dialog(ctx: &egui::Context, state: &mut AppState) {
                         .color(BRAND_CYAN),
                 );
                 ui.label("• Gunakan mode USB Wired Direct (Wi-Fi OFF) dengan kabel USB data ≤ 2m ber-ferrite.");
+                ui.label("• Modul Relay 12V (M1: 22,21,18,19 & M2: 27,14,13,23): CABUT 5V ESP32 dari DC+, jumper WAJIB di H (Active-HIGH), dan hubungkan Common GND ke DC-.");
+                ui.label("• Modul Relay 5V (M3: 32,33,25,26): WAJIB tetap disuplai 5V pada DC+ (JANGAN diberi 12V!).");
                 ui.label("• Pasang adaptor daya 12V terpisah untuk modul relay & koil solenoid (jangan ambil dari USB PC).");
                 ui.label("• Pasang dioda flyback 1N4007 di setiap koil solenoid + kapasitor 470uF–1000uF pada 5V–GND ESP32.");
                 ui.separator();

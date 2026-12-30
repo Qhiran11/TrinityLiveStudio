@@ -6,25 +6,25 @@
     "certificate": {
       "issuer": "C=ID, L=Indonesia, OU=Trinity Live Studio, O=QHIRAN Studio, CN=QHIRAN",
       "subject": "C=ID, L=Indonesia, OU=Trinity Live Studio, O=QHIRAN Studio, CN=QHIRAN",
-      "thumbprint_sha1": "DC2BBBB9882F4644495F703CA3F1128E33C1F6DF",
-      "thumbprint_sha256": "8D:CE:6C:80:A2:6C:EF:E6:02:F4:72:0B:F8:CF:DF:AE:60:33:13:7A:9A:E2:C4:42:E2:61:68:2F:79:3D:2B:B8",
-      "valid_from": "Sun, 27 Dec 2026 01:58:45 +0000",
-      "valid_to": "Sat, 27 Dec 2031 02:03:45 +0000"
+      "thumbprint_sha1": "7C3537784DC6BFE21916ED5C0F7CDF42DD0BD739",
+      "thumbprint_sha256": "90:53:3F:D2:BB:E1:CF:D8:6F:AD:FD:52:E0:CF:23:F0:42:DC:CA:7D:E2:A0:7C:79:3C:B1:6E:84:B4:9B:A0:A9",
+      "valid_from": "Wed, 30 Dec 2026 05:06:31 +0000",
+      "valid_to": "Tue, 30 Dec 2031 05:11:31 +0000"
     },
     "creator": "Muh. Qhiran. N (QHIRAN)",
     "files_sha256": {
-      "certs/qhiran_codesign.cer": "8DCE6C80A26CEFE602F4720BF8CFDFAE6033137A9AE2C442E261682F793D2BB8",
+      "certs/qhiran_codesign.cer": "90533FD2BBE1CFD86FADFD52E0CF23F042DCCA7DE2A07C793CB16E84B49BA0A9",
       "config/protocol_config.json": "5EDCF4617441E859C3E366B81477BBAF3125982F9FD96FBF3D871205E4EB5C09",
       "firmware/ArduinoTiktokLive/ArduinoTiktokLive.ino": "51B8B28BFB8B4232D96BF2E1EE7E1CBAD20D3FB799EB97675CA53616A2591BB3",
       "firmware/ArduinoTiktokLive/AutentikasiKonektifitas.ino": "50CBDF1675028D8AB29D822D591B340F38E5AF0E96B56A134196CEABF12BC995",
       "firmware/ArduinoTiktokLive/CommandManager.ino": "FA6F56BB9FDA656C4A990272C62417013F58081B81A373E83B602BF884CDDE26",
-      "firmware/ArduinoTiktokLive/RelayManager.ino": "6F6A347CE24D48C78A53EE0CB47377E15D269D276C1125788C6B8E57840001A7",
+      "firmware/ArduinoTiktokLive/RelayManager.ino": "D4DF339896B186A8FBDC29FB6F7778D572E1D921A3C7DF3FD91AAC196CBA94BA",
       "firmware/ArduinoTiktokLive/SerialAndWifiManager.ino": "C5D743962031D3CDEA48C21C6CC9FAC4671F9390C2D482CC2BB66F47DFC03BC7",
       "firmware/ArduinoTiktokLive/connectWifi.ino": "57478A905F78453AA1EADF598862D53AF816F13411A4DB6EE24C5743649AAD6F"
     },
     "organization": "QHIRAN Studio",
     "schema_version": 1,
-    "signed_at_utc": "2026-12-27 02:15:13 UTC"
+    "signed_at_utc": "2026-12-30 05:17:02 UTC"
   },
-  "signature_b64": "qghmSsaapqWj3H3bv1phGI1fi1BMe9jNC6JLLRPZ2xHNmMPd7ThVaZAy4qrySboLZEfwcMzSFxdlzUMhtUqEUFfaf60a5w6ZmvT7wBrk8zmY1xWw6vPCvqKcx49hN+LZh7EOiC1DMBnIj2Wwj3096U6M81W1fvNMtLqp1vZjJBfknNAWjZAw9j4JHhqP/ETOCUEePEtkDuLes9a9yJ9d8W20iFf7158FGdkEre6cX2vVXJxlNvqU0p3jflFdEoYPj4PcZpHCYtKMuc5y2p+x0KGKXEEjTXYwXxFmvNLkVsvRbIUHgQ/7QobFmTD4gHlLGg4tlXD+PtkVjKL1ASgTxDyDqgdeqJPHa2F2a/Vt2lfvFxQ8XYxQvxkw6tzth876xAHFrsPEuBndmt3ly92u6YedAeYEYVn0qmDCBi07B0J287ud0ICUtfKHuwGJiSMPKiusNPH+Jq1iHDvdxKljDadv3HoJr3KhVm0LWqwpa7KmESvAwXYXz0mkfeDsTv6LJKg4yeciv+ARKLuJjnl+Pk/55ls6iF06bWQdTwkVBT5Y1cy3QMplQ2HvSl10B31hZi+U+7YYhVGkzVvYXU1KCLnqieGNZi1aV8tcCJ2JxeIgmiuah3G6DEm+MZNlJZivcVHPdm02gvpCue4H7GL3MQyViM1Kxyqlh61+yIHTGzA="
+  "signature_b64": "RuAHCJeWSWiqGJelMX4lPM/98wD19L9xcqjP3AMkV6iOjjzWUerOAmXB/BN3UCehkRvIyvRp5KwYjQvCbguEyjupUhwgiJaDNhDW29105L7mzrJo0IyAvC83quEaKi1/Y5kfcYNPVLYwR//Mo3yaWrflfuW6O8zaeH6/vUekEISEVhkC2hObzzmGlrCsj6/YvSpmRH0Eas5WYgS5yqo0Jzgm2Q5cHjDXVt5sypTMoXu1JhZ2jgAjqHLDWAjrePzOtU1UmdueZVQVs57aXwC54d2YwLsbwzr5RppdJQwt33nF4Xj6UAIfCsA42Cwoa67bnMVpk8E1RDaobWY10SWMOWNZFmFIXzOEUIAWAgOuIrNJp9FxtBwoU9PmxX+lBeIdC4uRkYC27hKdabf2XVQSto8xbZBl74zlX8i4F+2z/Hfl3nS/QaBqkyvs+IQLkHcQ6y6lLRMMZLnfdtBzVTf6jp/gHI6k9W/0K1cYta0ooYqCvkR2uyv4yCyATdOgncj77UrPDl11Qj6bfo+RKWMRpSulIdiI/1hJnV7hQTo3p2+c33OPu+c99Dk140k6bm1afEaTYZAAl/h7fxqcaIaHInHR6tW69W/jhfHlnPAWSjLBZFDOJjQIl3cTD76cQa/++SfTObiqQDKNs8rudTUtbH9C+ETDws9s2so7GqskIVc="
 }

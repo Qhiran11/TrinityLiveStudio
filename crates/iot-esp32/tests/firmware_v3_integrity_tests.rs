@@ -91,6 +91,8 @@ fn firmware_v3_has_zero_blocking_delay_in_relay_manager_and_zero_read_string_unt
     assert!(relay_code.contains("isSafeOutputPin"));
     assert!(relay_code.contains("triggerRelaysFromJson"));
     assert!(relay_code.contains("relayPrefs.begin(\"relay-config\""));
+    assert!(relay_code.contains("DEFAULT_RIG_12CH_RELAYS"));
+    assert!(relay_code.contains("loadDefaultRig12Relays"));
     assert!(relay_code.contains("\"EXTEND\""));
     assert!(relay_code.contains("\"QUEUE\""));
     assert!(relay_code.contains("xQueueSend"));

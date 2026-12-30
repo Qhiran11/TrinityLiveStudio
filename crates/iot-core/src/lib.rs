@@ -26,8 +26,8 @@ pub use gpio::{
     is_safe_gpio_pin, safe_pin_label, validate_gpio_pin, FORBIDDEN_PIN_REASONS, SAFE_ESP32_PINS,
 };
 pub use presets::{
-    build_interactive_chaos_preset, build_simple_starter_preset, export_profile_json,
-    import_profile_json, ProfileDocument,
+    build_interactive_chaos_preset, build_rig_12ch_active_high_preset, build_simple_starter_preset,
+    export_profile_json, import_profile_json, ProfileDocument,
 };
 pub use rate_limiter::{
     DispatchAction, EvaluationResult, RateLimiterStats, RelayEventRateLimiter, SimulationMatch,

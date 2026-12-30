@@ -5,13 +5,13 @@
 use std::fs;
 
 use iot_core::{
-    build_interactive_chaos_preset, build_simple_starter_preset, export_profile_json,
-    extract_username, format_time, import_profile_json, serialize_set_relays_command,
-    serialize_test_relay_command, serialize_trigger_relays_command, validate_gpio_pin,
-    validate_relay_entry, validate_relays_list, validate_trigger_rule, validate_trigger_rules_list,
-    AppConfig, Esp32CommMode, EventType, GiftInput, GiftStreakMode, GiftStreakTracker,
-    LiveCheckEntry, MatchMode, RelayConfig, RelayEventRateLimiter, SpamMode, StreamerDatabase,
-    TargetMode, TriggerRule, FORBIDDEN_PIN_REASONS, MAX_RELAYS, SAFE_ESP32_PINS,
+    build_interactive_chaos_preset, build_rig_12ch_active_high_preset, build_simple_starter_preset,
+    export_profile_json, extract_username, format_time, import_profile_json,
+    serialize_set_relays_command, serialize_test_relay_command, serialize_trigger_relays_command,
+    validate_gpio_pin, validate_relay_entry, validate_relays_list, validate_trigger_rule,
+    validate_trigger_rules_list, AppConfig, Esp32CommMode, EventType, GiftInput, GiftStreakMode,
+    GiftStreakTracker, LiveCheckEntry, MatchMode, RelayConfig, RelayEventRateLimiter, SpamMode,
+    StreamerDatabase, TargetMode, TriggerRule, FORBIDDEN_PIN_REASONS, MAX_RELAYS, SAFE_ESP32_PINS,
 };
 use tempfile::tempdir;
 
@@ -454,6 +454,26 @@ fn interactive_chaos_preset_matches_all_13_client_scenarios(
     let norm_st = validate_trigger_rules_list(&s_rules, Some(&norm_sr))?;
     assert_eq!(norm_sr.len(), 2);
     assert_eq!(norm_st.len(), 2);
+
+    // Validasi Template Rig 12-Ch Aktual (Active-HIGH / Jumper H)
+    let (rig_relays, rig_rules) = build_rig_12ch_active_high_preset();
+    let norm_rig_r = validate_relays_list(&rig_relays)?;
+    let norm_rig_t = validate_trigger_rules_list(&rig_rules, Some(&norm_rig_r))?;
+    assert_eq!(norm_rig_r.len(), 12);
+    assert_eq!(norm_rig_t.len(), 14);
+    let actual_pins: Vec<i32> = norm_rig_r.iter().map(|r| r.pin).collect();
+    assert_eq!(
+        actual_pins,
+        vec![22, 21, 18, 19, 27, 14, 13, 23, 32, 33, 25, 26]
+    );
+    assert!(
+        norm_rig_r.iter().all(|r| !r.active_low),
+        "Seluruh 12 channel Rig Aktual wajib Active-HIGH (active_low = false)"
+    );
+    let rig_json = export_profile_json(&norm_rig_r, &norm_rig_t, GiftStreakMode::StreakTotal)?;
+    let rig_reimported = import_profile_json(&rig_json)?;
+    assert_eq!(rig_reimported.relays.len(), 12);
+    assert_eq!(rig_reimported.trigger_rules.len(), 14);
 
     Ok(())
 }

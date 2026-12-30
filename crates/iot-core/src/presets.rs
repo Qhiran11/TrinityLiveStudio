@@ -1,4 +1,5 @@
-//! Template opsional (*Interactive Chaos* 11+14 & *Starter* 2+2) serta Export/Import Profil JSON v2.
+//! Template opsional (*Rig 12-Ch Aktual Active-HIGH*, *Interactive Chaos* 11+14, & *Starter* 2+2)
+//! serta Export/Import Profil JSON v2.
 
 use serde::{Deserialize, Serialize};
 
@@ -27,16 +28,51 @@ pub struct ProfileDocument {
     pub trigger_rules: Vec<TriggerRule>,
 }
 
+/// Menghasilkan template profil **Rig 12-Channel Aktual (Active-HIGH / Jumper H)**
+/// yang langsung dipetakan 1:1 ke 3 modul relay fisik pada papan ESP32:
+/// - **Modul 1 (12V, Jumper H):** GPIO `22, 21, 18, 19` (Valve 1–4)
+/// - **Modul 2 (12V, Jumper H):** GPIO `27, 14, 13, 23` (Valve 5–7 + Cadangan M2-CH4)
+/// - **Modul 3 (5V,  Jumper H):** GPIO `32, 33, 25, 26` (Pingpong, Gelembung, Sprayer, Sirene)
+///
+/// Seluruh 12 channel memakai `active_low: false` (Active-HIGH) dan 100% dapat diedit di UI.
+pub fn build_rig_12ch_active_high_preset() -> (Vec<RelayConfig>, Vec<TriggerRule>) {
+    let (mut relays, trigger_rules) = build_interactive_chaos_preset();
+
+    // Sisipkan Channel #8 (Modul 2 CH4 — GPIO 23) tepat setelah Valve 7 (GPIO 13)
+    // agar urutan channel cocok 1:1 dengan urutan fisik 3 modul × 4 channel.
+    relays.insert(
+        7,
+        RelayConfig {
+            id: "modul2_ch4".to_string(),
+            name: "Cadangan (M2-CH4)".to_string(),
+            note: "Modul 2 [12V] CH4 — Cadangan / Aktuator tambahan".to_string(),
+            pin: 23,
+            active_low: false,
+            enabled: true,
+            event: EventType::Gift,
+            min_threshold: 50,
+            duration_ms: 1000,
+            cooldown_ms: 1000,
+            max_duration_ms: 3000,
+            spam_mode: SpamMode::Ignore,
+            max_queue: 3,
+        },
+    );
+
+    (relays, trigger_rules)
+}
+
 /// Menghasilkan template profil **Interactive Chaos** (11 Output + 14 Aturan termasuk 2 Kombo)
-/// sesuai konfigurasi viral TikTok LIVE Interactive Rig. Seluruh entri 100% dapat diedit di UI.
+/// dengan pemetaan pin aktual papan klien (`22, 21, 18, 19 | 27, 14, 13 | 32, 33, 25, 26`)
+/// dan logika **Active-HIGH** (`active_low: false`, sesuai Jumper posisi `H`).
 pub fn build_interactive_chaos_preset() -> (Vec<RelayConfig>, Vec<TriggerRule>) {
     let relays = vec![
         RelayConfig {
             id: "valve_1".to_string(),
             name: "Valve 1".to_string(),
-            note: "Meja 1 dan ember jatuh sekaligus".to_string(),
-            pin: 16,
-            active_low: true,
+            note: "Modul 1 [12V] CH1 — Meja 1 dan ember jatuh sekaligus".to_string(),
+            pin: 22,
+            active_low: false,
             enabled: true,
             event: EventType::Gift,
             min_threshold: 199,
@@ -49,9 +85,9 @@ pub fn build_interactive_chaos_preset() -> (Vec<RelayConfig>, Vec<TriggerRule>) 
         RelayConfig {
             id: "valve_2".to_string(),
             name: "Valve 2".to_string(),
-            note: "Ember di Meja 2 jatuh".to_string(),
-            pin: 17,
-            active_low: true,
+            note: "Modul 1 [12V] CH2 — Ember di Meja 2 jatuh".to_string(),
+            pin: 21,
+            active_low: false,
             enabled: true,
             event: EventType::Gift,
             min_threshold: 100,
@@ -64,9 +100,9 @@ pub fn build_interactive_chaos_preset() -> (Vec<RelayConfig>, Vec<TriggerRule>) 
         RelayConfig {
             id: "valve_3".to_string(),
             name: "Valve 3".to_string(),
-            note: "Hanya ember di Meja 1 yang jatuh".to_string(),
+            note: "Modul 1 [12V] CH3 — Hanya ember di Meja 1 yang jatuh".to_string(),
             pin: 18,
-            active_low: true,
+            active_low: false,
             enabled: true,
             event: EventType::Gift,
             min_threshold: 99,
@@ -79,9 +115,9 @@ pub fn build_interactive_chaos_preset() -> (Vec<RelayConfig>, Vec<TriggerRule>) 
         RelayConfig {
             id: "valve_4".to_string(),
             name: "Valve 4".to_string(),
-            note: "Belanga di meja terpental".to_string(),
+            note: "Modul 1 [12V] CH4 — Belanga di meja terpental".to_string(),
             pin: 19,
-            active_low: true,
+            active_low: false,
             enabled: true,
             event: EventType::Gift,
             min_threshold: 15,
@@ -94,9 +130,9 @@ pub fn build_interactive_chaos_preset() -> (Vec<RelayConfig>, Vec<TriggerRule>) 
         RelayConfig {
             id: "valve_5".to_string(),
             name: "Valve 5".to_string(),
-            note: "Magic Com di meja terpental".to_string(),
-            pin: 21,
-            active_low: true,
+            note: "Modul 2 [12V] CH1 — Magic Com di meja terpental".to_string(),
+            pin: 27,
+            active_low: false,
             enabled: true,
             event: EventType::Gift,
             min_threshold: 10,
@@ -109,9 +145,9 @@ pub fn build_interactive_chaos_preset() -> (Vec<RelayConfig>, Vec<TriggerRule>) 
         RelayConfig {
             id: "valve_6".to_string(),
             name: "Valve 6".to_string(),
-            note: "Gelas / mangkuk terpental".to_string(),
-            pin: 22,
-            active_low: true,
+            note: "Modul 2 [12V] CH2 — Gelas / mangkuk terpental".to_string(),
+            pin: 14,
+            active_low: false,
             enabled: true,
             event: EventType::Like,
             min_threshold: 50,
@@ -124,9 +160,9 @@ pub fn build_interactive_chaos_preset() -> (Vec<RelayConfig>, Vec<TriggerRule>) 
         RelayConfig {
             id: "valve_7".to_string(),
             name: "Valve 7 (Tiup Balon)".to_string(),
-            note: "Tiup balon".to_string(),
-            pin: 23,
-            active_low: true,
+            note: "Modul 2 [12V] CH3 — Tiup balon".to_string(),
+            pin: 13,
+            active_low: false,
             enabled: true,
             event: EventType::Gift,
             min_threshold: 20,
@@ -139,9 +175,9 @@ pub fn build_interactive_chaos_preset() -> (Vec<RelayConfig>, Vec<TriggerRule>) 
         RelayConfig {
             id: "pingpong".to_string(),
             name: "Pelontar Pingpong".to_string(),
-            note: "Melontarkan bola pingpong".to_string(),
-            pin: 25,
-            active_low: true,
+            note: "Modul 3 [5V] CH1 — Melontarkan bola pingpong".to_string(),
+            pin: 32,
+            active_low: false,
             enabled: true,
             event: EventType::Gift,
             min_threshold: 5,
@@ -154,9 +190,9 @@ pub fn build_interactive_chaos_preset() -> (Vec<RelayConfig>, Vec<TriggerRule>) 
         RelayConfig {
             id: "gelembung".to_string(),
             name: "Mesin Gelembung".to_string(),
-            note: "Mengeluarkan gelembung".to_string(),
-            pin: 26,
-            active_low: true,
+            note: "Modul 3 [5V] CH2 — Mengeluarkan gelembung".to_string(),
+            pin: 33,
+            active_low: false,
             enabled: true,
             event: EventType::Gift,
             min_threshold: 30,
@@ -169,9 +205,9 @@ pub fn build_interactive_chaos_preset() -> (Vec<RelayConfig>, Vec<TriggerRule>) 
         RelayConfig {
             id: "sprayer".to_string(),
             name: "Sprayer / Hujan".to_string(),
-            note: "Menyemprotkan air (efek hujan)".to_string(),
-            pin: 27,
-            active_low: true,
+            note: "Modul 3 [5V] CH3 — Menyemprotkan air (efek hujan)".to_string(),
+            pin: 25,
+            active_low: false,
             enabled: true,
             event: EventType::Gift,
             min_threshold: 149,
@@ -184,9 +220,9 @@ pub fn build_interactive_chaos_preset() -> (Vec<RelayConfig>, Vec<TriggerRule>) 
         RelayConfig {
             id: "sirene".to_string(),
             name: "Lampu Sirene".to_string(),
-            note: "Menyalakan lampu sirene".to_string(),
-            pin: 32,
-            active_low: true,
+            note: "Modul 3 [5V] CH4 — Menyalakan lampu sirene".to_string(),
+            pin: 26,
+            active_low: false,
             enabled: true,
             event: EventType::Gift,
             min_threshold: 6,
