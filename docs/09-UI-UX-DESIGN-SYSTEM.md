@@ -25,31 +25,32 @@ Sesuai mandat untuk memprioritaskan **kinerja efisien, ringan, cepat, sekaligus 
 
 ---
 
-## 3. Palet Warna & Tekstur — "Obsidian Velvet & Champagne Gold"
+## 3. Palet Warna, Tekstur & Hybrid Light/Dark Mode
 
-Diselaraskan penuh dengan identitas logo resmi klien (**Trinity Rise Agency**) berbahan emas sampanye metalik:
+Diselaraskan penuh dengan identitas logo resmi klien (**Trinity Rise Agency**) berlatar putih-emas melalui sistem tema **Hybrid Light/Dark** (default **Mode Terang: Ivory Atelier & Champagne Gold**, dengan sakelar 1-klik ke **Mode Gelap: Obsidian Velvet & Champagne Gold** di header atas dan halaman Pengaturan, tersimpan persisten di `config.json`):
 
-| Token | Hex | Kegunaan |
-|---|---|---|
-| `bg_canvas` | `#0D0C0A` | Latar belakang utama window & splash screen (+ tekstur mikro-grain karbon brushed 128×128 GPU-tiled) |
-| `bg_sidebar` | `#12100E` | Panel navigasi kiri & top header bertekstur satin arang hangat |
-| `bg_surface` | `#181512` | Kartu konten utama (elevasi bayangan lembut + kilau tepi atas logam `1 px`) |
-| `bg_surface_hi` | `#1F1B16` | Kartu ringkas transport & permukaan bertingkat |
-| `bg_elevated` | `#211D18` | Kontrol sekunder, dropdown, item daftar |
-| `bg_terminal` | `#090807` | Area console log aktivitas & Serial Monitor (obsidian pekat) |
-| `border_subtle` | `#2B251E` | Garis pemisah tipis `1 px` bernuansa perunggu-arang |
-| `border_gold_soft` | `#52442D` | Garis tepi aksen emas antik (item aktif, dialog, hover) |
-| `border_focus` | `#C9AC74` | Border input & kontrol saat fokus |
-| `text_primary` | `#F6F1E7` | Teks utama & judul (warm alabaster ivory) |
-| `text_secondary` | `#B7AD9B` | Subjudul & metadata (warm parchment taupe) |
-| `text_muted` | `#7D7466` | Label kecil, timestamp, kredit halus |
-| `brand_gold` | `#DFC388` | Aksen primer identitas Trinity Rise (tombol primer, indikator aktif, highlight) |
-| `brand_gold_light` | `#F4E2B6` | Kilau specular emas sampanye (rim tombol primer, teks aktif) |
-| `brand_gold_deep` | `#A5874F` | Emas perunggu gelap (gradasi & aksen dalam) |
-| `brand_rose` | `#E5485B` | Aksen sekunder rubi hangat (LIVE indicator, Gift/Kombo badge) |
-| `status_ok` | `#2CC28B` | Status tersambung / valid (Emerald Jade) |
-| `status_warn` | `#EAB348` | Status menghubungkan / peringatan (Amber Gold) |
-| `status_err` | `#DC4650` | Status terputus / Stop Darurat (Studio Crimson) |
+- **Tekstur & Pencahayaan:** Tekstur mikro-grain linen/karbon `128×128` seamless GPU-tiled + pendaran radial Gaussian murni `256×256` (bebas cincin lingkaran tegas) + font natif Windows (`Segoe UI` + `Consolas`) bebas kotak kosong (`□`).
+- **Notifikasi Popup Melayang (*Floating Overlay Toast*):** Dirender di lapisan `Order::Foreground` (pojok kanan atas di bawah header) dengan bayangan lembut, bilah aksen vertikal 4 px, tombol tutup vektor `×`, dan bilah hitung mundur — tidak pernah menggeser tata letak layar utama.
+
+| Token | Mode Terang (*Ivory Atelier*, Default) | Mode Gelap (*Obsidian Velvet*) | Kegunaan |
+|---|---|---|---|
+| `bg_canvas` | `#F6F3EC` | `#0D0C0A` | Latar belakang utama window & splash screen |
+| `bg_sidebar` / `bg_header` | `#FFFFFF` / `#FFFEFB` | `#12100E` | Panel navigasi kiri & top header |
+| `bg_surface` | `#FFFFFF` | `#181512` | Kartu konten utama (elevasi bayangan lembut + kilau tepi atas `1 px`) |
+| `bg_surface_hi` | `#FAF6EE` | `#1F1B16` | Kartu ringkas transport & daftar item |
+| `bg_elevated` | `#F3EEE3` | `#221E19` | Kontrol sekunder, dropdown, tombol halus |
+| `bg_terminal` | `#161411` | `#090807` | Konsol log aktivitas & Serial Monitor (gelap pekat di kedua mode agar warna log selalu tajam) |
+| `border_subtle` | `#E3DBCD` | `#2B251E` | Garis pemisah tipis `1 px` |
+| `border_gold_soft` | `#CFB47A` | `#52442D` | Garis tepi aksen emas (item aktif, dialog, hover) |
+| `border_focus` | `#A6823B` | `#C9AC74` | Border input & kontrol saat fokus |
+| `text_primary` | `#211C16` | `#F6F1E7` | Teks utama & judul |
+| `text_secondary` | `#5E5548` | `#B7AD9B` | Subjudul & metadata |
+| `text_muted` | `#8A7F6E` | `#7D7466` | Label kecil, timestamp, kredit halus |
+| `brand_gold` / `brand_gold_btn` | `#AE8940` / `#B38D42` | `#DFC388` | Aksen primer identitas Trinity Rise & tombol primer |
+| `brand_rose` | `#CC2F43` | `#E5485B` | Aksen sekunder rubi hangat (LIVE indicator, Gift/Kombo badge) |
+| `status_ok` | `#148C60` | `#2CC28B` | Status tersambung / valid (Emerald Jade) |
+| `status_warn` | `#B8790D` | `#EAB348` | Status menghubungkan / peringatan (Amber Gold) |
+| `status_err` | `#C8313D` | `#DC4650` | Status terputus / Stop Darurat (Studio Crimson) |
 
 ---
 

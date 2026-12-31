@@ -1,18 +1,21 @@
-//! Pemutar animasi Splash Screen `assets/splash.gif` (dengan fallback `assets/logo.png`)
-//! serta loader ikon/logo aplikasi yang aman dan non-blocking.
+//! Pemutar animasi Splash Screen `assets/splash.gif` (Porcelain-White & Champagne Gold)
+//! serta loader ikon aplikasi & emblem adaptif Terang/Gelap yang aman dan non-blocking.
 
 use std::io::Cursor;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use eframe::egui::{self, ColorImage, TextureHandle, TextureOptions};
+use eframe::egui::{self, Color32, ColorImage, TextureHandle, TextureOptions};
 use image::codecs::gif::GifDecoder;
 use image::AnimationDecoder;
+use iot_core::UiThemeMode;
 
-use crate::theme::{BG_CANVAS, BRAND_GOLD, TEXT_MUTED};
+use crate::theme::palette;
 
 /// Aset visual di-embed langsung ke biner agar tetap tampil walau .exe dipindahkan sendiri!
 pub const EMBEDDED_LOGO_PNG: &[u8] = include_bytes!("../../../assets/logo.png");
+pub const EMBEDDED_LOGO_MARK_LIGHT: &[u8] = include_bytes!("../../../assets/logo-mark-light.png");
+pub const EMBEDDED_LOGO_MARK_DARK: &[u8] = include_bytes!("../../../assets/logo-mark-dark.png");
 pub const EMBEDDED_SPLASH_GIF: &[u8] = include_bytes!("../../../assets/splash.gif");
 
 const MIN_SPLASH_DURATION: Duration = Duration::from_millis(1_800);
@@ -56,11 +59,16 @@ impl SplashPlayer {
         }
     }
 
+    #[cfg(feature = "guide-capture")]
+    pub fn skip_immediately(&mut self) {
+        self.finished = true;
+    }
+
     pub fn is_finished(&self) -> bool {
         self.finished
     }
 
-    /// Merender overlay splash screen di atas kanvas obsidian; klik / tombol Esc untuk lewati cepat.
+    /// Merender overlay splash screen porselen-putih & emas; klik / tombol Esc untuk lewati cepat.
     pub fn show(&mut self, ctx: &egui::Context, logo_texture: Option<&TextureHandle>) {
         if self.finished {
             return;
@@ -79,7 +87,6 @@ impl SplashPlayer {
             return;
         }
 
-        // Majukan frame GIF sesuai delay asli setiap frame
         if !self.frames.is_empty() {
             if let Some(frame) = self.frames.get(self.current_index) {
                 if self.last_frame_at.elapsed() >= frame.delay {
@@ -97,8 +104,9 @@ impl SplashPlayer {
             ctx.request_repaint_after(Duration::from_millis(33));
         }
 
+        let pal = palette(UiThemeMode::Light);
         egui::CentralPanel::default()
-            .frame(egui::Frame::new().fill(BG_CANVAS))
+            .frame(egui::Frame::new().fill(Color32::from_rgb(0xF6, 0xF3, 0xEC)))
             .show(ctx, |ui| {
                 ui.centered_and_justified(|ui| {
                     ui.vertical_centered(|ui| {
@@ -136,7 +144,7 @@ impl SplashPlayer {
                                 egui::RichText::new("TRINITY RISE AGENCY")
                                     .size(20.0)
                                     .strong()
-                                    .color(BRAND_GOLD),
+                                    .color(pal.brand_gold_text),
                             );
                         }
 
@@ -145,7 +153,7 @@ impl SplashPlayer {
                             ui.label(
                                 egui::RichText::new("Klik di mana saja untuk langsung masuk")
                                     .size(11.0)
-                                    .color(TEXT_MUTED),
+                                    .color(pal.text_muted),
                             );
                         }
                     });
@@ -154,12 +162,22 @@ impl SplashPlayer {
     }
 }
 
-/// Memuat tekstur logo PNG utama (fallback ke embedded `assets/logo.png`).
-pub fn load_logo_texture(ctx: &egui::Context) -> Option<TextureHandle> {
-    let img = image::load_from_memory(EMBEDDED_LOGO_PNG).ok()?.to_rgba8();
+fn load_rgba_texture(ctx: &egui::Context, name: &str, bytes: &[u8]) -> Option<TextureHandle> {
+    let img = image::load_from_memory(bytes).ok()?.to_rgba8();
     let (w, h) = img.dimensions();
     let color_image = ColorImage::from_rgba_unmultiplied([w as usize, h as usize], img.as_raw());
-    Some(ctx.load_texture("trinity_logo", color_image, TextureOptions::LINEAR))
+    Some(ctx.load_texture(name, color_image, TextureOptions::LINEAR))
+}
+
+/// Memuat emblem transparan terkalibrasi untuk Mode Terang & Mode Gelap (sidebar header adaptif).
+pub fn load_adaptive_logo_textures(
+    ctx: &egui::Context,
+) -> (Option<TextureHandle>, Option<TextureHandle>) {
+    let light = load_rgba_texture(ctx, "trinity_logo_light", EMBEDDED_LOGO_MARK_LIGHT)
+        .or_else(|| load_rgba_texture(ctx, "trinity_logo_fallback", EMBEDDED_LOGO_PNG));
+    let dark = load_rgba_texture(ctx, "trinity_logo_dark", EMBEDDED_LOGO_MARK_DARK)
+        .or_else(|| load_rgba_texture(ctx, "trinity_logo_fallback_d", EMBEDDED_LOGO_PNG));
+    (light, dark)
 }
 
 /// Memuat ikon jendela OS (`eframe::egui::IconData`) dari `assets/logo.png`.
@@ -221,6 +239,8 @@ mod tests {
         assert!(dims[0] > 0.0 && dims[1] > 0.0);
 
         assert!(load_window_icon().is_some());
+        assert!(image::load_from_memory(EMBEDDED_LOGO_MARK_LIGHT).is_ok());
+        assert!(image::load_from_memory(EMBEDDED_LOGO_MARK_DARK).is_ok());
 
         let fitted = fit_dimensions(1000.0, 500.0, 500.0, 400.0);
         assert_eq!(fitted, egui::vec2(500.0, 250.0));

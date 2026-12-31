@@ -10,13 +10,15 @@ use iot_core::{
 use crate::bridge::UiCommand;
 use crate::state::{ActuatorSubTab, AppState, RelayEditorForm, RuleEditorForm};
 use crate::theme::{
-    danger_button, paint_top_metallic_lip, primary_button, subtle_button, surface_card, BRAND_GOLD,
-    BRAND_ROSE, STATUS_OK, TEXT_MUTED, TEXT_PRIMARY, TEXT_SECONDARY,
+    danger_button, paint_top_metallic_lip, primary_button, subtle_button, surface_card,
+    ThemePalette,
 };
 
-pub fn show(ui: &mut egui::Ui, state: &mut AppState) {
+pub fn show(ui: &mut egui::Ui, state: &mut AppState, pal: &ThemePalette) {
     // 1. Toolbar Atas: Sub-tab + Dialogs + Sinkronisasi 2 Arah
-    surface_card().show(ui, |ui| {
+    let tb_resp = surface_card(pal).show(ui, |ui| {
+        ui.spacing_mut().item_spacing.x = 6.0;
+        ui.spacing_mut().button_padding = egui::vec2(9.0, 5.0);
         ui.horizontal_wrapped(|ui| {
             let relay_count = state.config.data().relays.len();
             let rule_count = state.config.data().trigger_rules.len();
@@ -45,47 +47,46 @@ pub fn show(ui: &mut egui::Ui, state: &mut AppState) {
 
             ui.separator();
 
-            if ui.add(subtle_button("Simulasi")).clicked() {
+            if ui.add(subtle_button(pal, "Simulasi")).clicked() {
                 state.simulator.open = true;
             }
-            if ui.add(subtle_button("Profil & Preset")).clicked() {
+            if ui.add(subtle_button(pal, "Profil & Preset")).clicked() {
                 state.profile_dialog_open = true;
             }
-            if ui.add(subtle_button("Panduan Pin")).clicked() {
+            if ui.add(subtle_button(pal, "Panduan Pin")).clicked() {
                 state.wiring_dialog_open = true;
             }
-            if ui.add(subtle_button("Baca ESP32")).clicked() {
+            if ui.add(subtle_button(pal, "Baca ESP32")).clicked() {
                 state.bridge.send(UiCommand::PullRelaysFromEsp32);
             }
             if ui.add(danger_button("Stop Semua")).clicked() {
                 state.bridge.send(UiCommand::StopAllRelays);
             }
 
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add(primary_button("↑ Simpan & Kirim")).clicked() {
-                    let relays = state.config.data().relays.clone();
-                    match validate_relays_list(&relays) {
-                        Ok(valid) => {
-                            state.config.data_mut().relays = valid.clone();
-                            state.save_and_sync_config();
-                            state.bridge.send(UiCommand::PushRelaysToEsp32(valid));
-                        }
-                        Err(err) => state.push_toast(true, err.to_string()),
+            if ui.add(primary_button(pal, "Simpan & Kirim")).clicked() {
+                let relays = state.config.data().relays.clone();
+                match validate_relays_list(&relays) {
+                    Ok(valid) => {
+                        state.config.data_mut().relays = valid.clone();
+                        state.save_and_sync_config();
+                        state.bridge.send(UiCommand::PushRelaysToEsp32(valid));
                     }
+                    Err(err) => state.push_toast(true, err.to_string()),
                 }
-            });
+            }
         });
     });
+    paint_top_metallic_lip(ui, pal, tb_resp.response.rect, 10.0_f32);
 
     ui.add_space(6.0);
 
     match state.actuator_tab {
-        ActuatorSubTab::Outputs => show_outputs_split(ui, state),
-        ActuatorSubTab::TriggerRules => show_rules_split(ui, state),
+        ActuatorSubTab::Outputs => show_outputs_split(ui, state, pal),
+        ActuatorSubTab::TriggerRules => show_rules_split(ui, state, pal),
     }
 }
 
-fn show_outputs_split(ui: &mut egui::Ui, state: &mut AppState) {
+fn show_outputs_split(ui: &mut egui::Ui, state: &mut AppState, pal: &ThemePalette) {
     let avail_w = ui.available_width();
     let avail_h = ui.available_height().max(260.0);
     let left_w = (avail_w * 0.56).max(320.0);
@@ -97,16 +98,16 @@ fn show_outputs_split(ui: &mut egui::Ui, state: &mut AppState) {
             egui::vec2(left_w, avail_h),
             egui::Layout::top_down(egui::Align::LEFT),
             |ui| {
-                surface_card().show(ui, |ui| {
+                surface_card(pal).show(ui, |ui| {
                     ui.set_min_size(egui::vec2(ui.available_width(), avail_h - 24.0));
                     ui.horizontal(|ui| {
                         ui.label(
                             RichText::new("Daftar Channel Output Aktuator")
                                 .strong()
-                                .color(TEXT_PRIMARY),
+                                .color(pal.text_primary),
                         );
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.add(subtle_button("+ Channel Baru")).clicked() {
+                            if ui.add(subtle_button(pal, "+ Channel Baru")).clicked() {
                                 state.relay_form = RelayEditorForm::default();
                             }
                         });
@@ -118,7 +119,7 @@ fn show_outputs_split(ui: &mut egui::Ui, state: &mut AppState) {
                             RichText::new(
                                 "Belum ada output relay. Tambahkan di panel kanan atau muat template di Profil & Preset.",
                             )
-                            .color(TEXT_MUTED),
+                            .color(pal.text_muted),
                         );
                     } else {
                         let mut edit_idx: Option<usize> = None;
@@ -130,12 +131,12 @@ fn show_outputs_split(ui: &mut egui::Ui, state: &mut AppState) {
                             for (idx, relay) in state.config.data().relays.iter().enumerate() {
                                 let selected = state.relay_form.editing_index == Some(idx);
                                 let stroke_col = if selected {
-                                    BRAND_GOLD
+                                    pal.brand_gold
                                 } else {
-                                    crate::theme::BORDER_SUBTLE
+                                    pal.border_subtle
                                 };
                                 let item_resp = egui::Frame::new()
-                                    .fill(crate::theme::BG_ELEVATED)
+                                    .fill(pal.bg_surface_hi)
                                     .stroke(egui::Stroke::new(1.0_f32, stroke_col))
                                     .corner_radius(egui::CornerRadius::same(7))
                                     .inner_margin(egui::Margin::same(8))
@@ -145,15 +146,15 @@ fn show_outputs_split(ui: &mut egui::Ui, state: &mut AppState) {
                                                 RichText::new(format!("GPIO {}", relay.pin))
                                                     .monospace()
                                                     .strong()
-                                                    .color(BRAND_GOLD),
+                                                    .color(pal.brand_gold_text),
                                             );
                                             ui.label(
                                                 RichText::new(&relay.name)
                                                     .strong()
                                                     .color(if relay.enabled {
-                                                        TEXT_PRIMARY
+                                                        pal.text_primary
                                                     } else {
-                                                        TEXT_MUTED
+                                                        pal.text_muted
                                                     }),
                                             );
                                             ui.with_layout(
@@ -175,9 +176,9 @@ fn show_outputs_split(ui: &mut egui::Ui, state: &mut AppState) {
                                                     let tog_lbl =
                                                         if relay.enabled { "ON" } else { "OFF" };
                                                     let tog_col = if relay.enabled {
-                                                        STATUS_OK
+                                                        pal.status_ok
                                                     } else {
-                                                        TEXT_MUTED
+                                                        pal.text_muted
                                                     };
                                                     if ui
                                                         .small_button(
@@ -202,16 +203,20 @@ fn show_outputs_split(ui: &mut egui::Ui, state: &mut AppState) {
                                                 "Active-HIGH"
                                             }
                                         );
-                                        ui.label(RichText::new(sub).size(11.0).color(TEXT_SECONDARY));
+                                        ui.label(
+                                            RichText::new(sub)
+                                                .size(11.0)
+                                                .color(pal.text_secondary),
+                                        );
                                         if !relay.note.is_empty() {
                                             ui.label(
                                                 RichText::new(&relay.note)
                                                     .size(11.0)
-                                                    .color(TEXT_MUTED),
+                                                    .color(pal.text_muted),
                                             );
                                         }
                                     });
-                                paint_top_metallic_lip(ui, item_resp.response.rect, 8.0_f32);
+                                paint_top_metallic_lip(ui, pal, item_resp.response.rect, 8.0_f32);
                                 ui.add_space(4.0);
                             }
                         });
@@ -255,14 +260,14 @@ fn show_outputs_split(ui: &mut egui::Ui, state: &mut AppState) {
             egui::vec2(right_w, avail_h),
             egui::Layout::top_down(egui::Align::LEFT),
             |ui| {
-                surface_card().show(ui, |ui| {
+                surface_card(pal).show(ui, |ui| {
                     ui.set_min_size(egui::vec2(ui.available_width(), avail_h - 24.0));
                     let hdr = if state.relay_form.editing_index.is_some() {
                         "Edit Channel Output"
                     } else {
                         "Tambah Channel Output Baru"
                     };
-                    ui.label(RichText::new(hdr).strong().color(TEXT_PRIMARY));
+                    ui.label(RichText::new(hdr).strong().color(pal.text_primary));
                     ui.add_space(6.0);
 
                     ScrollArea::vertical().id_salt("relay_editor_scroll").show(ui, |ui| {
@@ -382,7 +387,7 @@ fn show_outputs_split(ui: &mut egui::Ui, state: &mut AppState) {
                             } else {
                                 "+ Tambahkan Channel"
                             };
-                            if ui.add(primary_button(btn_lbl)).clicked() {
+                            if ui.add(primary_button(pal, btn_lbl)).clicked() {
                                 let fallback_idx = state.config.data().relays.len() + 1;
                                 let draft = state.relay_form.to_relay();
                                 match validate_relay_entry(&draft, fallback_idx) {
@@ -411,7 +416,7 @@ fn show_outputs_split(ui: &mut egui::Ui, state: &mut AppState) {
                                     Err(err) => state.push_toast(true, err.to_string()),
                                 }
                             }
-                            if ui.add(subtle_button("Reset Form")).clicked() {
+                            if ui.add(subtle_button(pal, "Reset Form")).clicked() {
                                 state.relay_form = RelayEditorForm::default();
                             }
                         });
@@ -422,7 +427,7 @@ fn show_outputs_split(ui: &mut egui::Ui, state: &mut AppState) {
     });
 }
 
-fn show_rules_split(ui: &mut egui::Ui, state: &mut AppState) {
+fn show_rules_split(ui: &mut egui::Ui, state: &mut AppState, pal: &ThemePalette) {
     let avail_w = ui.available_width();
     let avail_h = ui.available_height().max(260.0);
     let left_w = (avail_w * 0.56).max(320.0);
@@ -434,16 +439,16 @@ fn show_rules_split(ui: &mut egui::Ui, state: &mut AppState) {
             egui::vec2(left_w, avail_h),
             egui::Layout::top_down(egui::Align::LEFT),
             |ui| {
-                surface_card().show(ui, |ui| {
+                surface_card(pal).show(ui, |ui| {
                     ui.set_min_size(egui::vec2(ui.available_width(), avail_h - 24.0));
                     ui.horizontal(|ui| {
                         ui.label(
                             RichText::new("Daftar Aturan Pemicu & Kombo")
                                 .strong()
-                                .color(TEXT_PRIMARY),
+                                .color(pal.text_primary),
                         );
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.add(subtle_button("+ Aturan Baru")).clicked() {
+                            if ui.add(subtle_button(pal, "+ Aturan Baru")).clicked() {
                                 state.rule_form = RuleEditorForm::default();
                             }
                         });
@@ -455,7 +460,7 @@ fn show_rules_split(ui: &mut egui::Ui, state: &mut AppState) {
                             RichText::new(
                                 "Belum ada aturan pemicu. Buat di sebelah kanan atau muat Template Interactive Chaos di Profil & Preset.",
                             )
-                            .color(TEXT_MUTED),
+                            .color(pal.text_muted),
                         );
                     } else {
                         let mut edit_idx: Option<usize> = None;
@@ -467,12 +472,12 @@ fn show_rules_split(ui: &mut egui::Ui, state: &mut AppState) {
                             for (idx, tr) in state.config.data().trigger_rules.iter().enumerate() {
                                 let selected = state.rule_form.editing_index == Some(idx);
                                 let stroke_col = if selected {
-                                    BRAND_ROSE
+                                    pal.brand_rose
                                 } else {
-                                    crate::theme::BORDER_SUBTLE
+                                    pal.border_subtle
                                 };
                                 let rule_resp = egui::Frame::new()
-                                    .fill(crate::theme::BG_ELEVATED)
+                                    .fill(pal.bg_surface_hi)
                                     .stroke(egui::Stroke::new(1.0_f32, stroke_col))
                                     .corner_radius(egui::CornerRadius::same(7))
                                     .inner_margin(egui::Margin::same(8))
@@ -482,15 +487,15 @@ fn show_rules_split(ui: &mut egui::Ui, state: &mut AppState) {
                                                 RichText::new(tr.event.as_str())
                                                     .monospace()
                                                     .strong()
-                                                    .color(BRAND_ROSE),
+                                                    .color(pal.brand_rose),
                                             );
                                             ui.label(
                                                 RichText::new(&tr.name)
                                                     .strong()
                                                     .color(if tr.enabled {
-                                                        TEXT_PRIMARY
+                                                        pal.text_primary
                                                     } else {
-                                                        TEXT_MUTED
+                                                        pal.text_muted
                                                     }),
                                             );
                                             ui.with_layout(
@@ -515,9 +520,9 @@ fn show_rules_split(ui: &mut egui::Ui, state: &mut AppState) {
                                                     let tog_lbl =
                                                         if tr.enabled { "ON" } else { "OFF" };
                                                     let tog_col = if tr.enabled {
-                                                        STATUS_OK
+                                                        pal.status_ok
                                                     } else {
-                                                        TEXT_MUTED
+                                                        pal.text_muted
                                                     };
                                                     if ui
                                                         .small_button(
@@ -542,10 +547,10 @@ fn show_rules_split(ui: &mut egui::Ui, state: &mut AppState) {
                                                 tr.min_value
                                             ))
                                             .size(11.0)
-                                            .color(TEXT_SECONDARY),
+                                            .color(pal.text_secondary),
                                         );
                                     });
-                                paint_top_metallic_lip(ui, rule_resp.response.rect, 8.0_f32);
+                                paint_top_metallic_lip(ui, pal, rule_resp.response.rect, 8.0_f32);
                                 ui.add_space(4.0);
                             }
                         });
@@ -589,14 +594,14 @@ fn show_rules_split(ui: &mut egui::Ui, state: &mut AppState) {
             egui::vec2(right_w, avail_h),
             egui::Layout::top_down(egui::Align::LEFT),
             |ui| {
-                surface_card().show(ui, |ui| {
+                surface_card(pal).show(ui, |ui| {
                     ui.set_min_size(egui::vec2(ui.available_width(), avail_h - 24.0));
                     let hdr = if state.rule_form.editing_index.is_some() {
                         "Edit Aturan Pemicu"
                     } else {
                         "Buat Aturan Pemicu / Kombo"
                     };
-                    ui.label(RichText::new(hdr).strong().color(TEXT_PRIMARY));
+                    ui.label(RichText::new(hdr).strong().color(pal.text_primary));
                     ui.add_space(6.0);
 
                     ScrollArea::vertical().id_salt("rule_editor_scroll").show(ui, |ui| {
@@ -695,9 +700,11 @@ fn show_rules_split(ui: &mut egui::Ui, state: &mut AppState) {
                         if state.rule_form.target_mode == TargetMode::Selected {
                             ui.add_space(6.0);
                             ui.label(
-                                RichText::new("Pilih Channel Output (bisa lebih dari 1 untuk Kombo):")
-                                    .size(11.5)
-                                    .color(TEXT_SECONDARY),
+                                RichText::new(
+                                    "Pilih Channel Output (bisa lebih dari 1 untuk Kombo):",
+                                )
+                                .size(11.5)
+                                .color(pal.text_secondary),
                             );
                             let relays_clone = state.config.data().relays.clone();
                             for relay in &relays_clone {
@@ -726,7 +733,7 @@ fn show_rules_split(ui: &mut egui::Ui, state: &mut AppState) {
                             } else {
                                 "+ Tambahkan Aturan"
                             };
-                            if ui.add(primary_button(lbl)).clicked() {
+                            if ui.add(primary_button(pal, lbl)).clicked() {
                                 let relays_ref = state.config.data().relays.clone();
                                 let fallback_idx = state.config.data().trigger_rules.len() + 1;
                                 let draft = state.rule_form.to_rule();
@@ -756,7 +763,7 @@ fn show_rules_split(ui: &mut egui::Ui, state: &mut AppState) {
                                     Err(err) => state.push_toast(true, err.to_string()),
                                 }
                             }
-                            if ui.add(subtle_button("Reset Form")).clicked() {
+                            if ui.add(subtle_button(pal, "Reset Form")).clicked() {
                                 state.rule_form = RuleEditorForm::default();
                             }
                         });

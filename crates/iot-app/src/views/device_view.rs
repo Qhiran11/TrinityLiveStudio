@@ -1,29 +1,28 @@
 //! Halaman 3 — `Perangkat ESP32` (Evolusi dari *Change WiFi*):
 //! - Pemilih 3 Mode Komunikasi Smart Hybrid (ADR-005): `USB_DIRECT` (default), `WIFI_ONLY`, `HYBRID_FAILOVER`
-//! - Toolbar USB (dropdown board, Scan Board, Refresh, Baudrate, Hubungkan/Putuskan)
+//! - Toolbar USB (dropdown board, Scan Board, Segarkan, Baudrate, Hubungkan/Putuskan)
 //! - Split 45/55: Kiri (Form Wi-Fi + Scan Wi-Fi Picker + Info Perangkat); Kanan (Serial Monitor full-height + 4 Line Ending)
 
-use eframe::egui::{self, RichText, ScrollArea};
+use eframe::egui::{self, Color32, RichText, ScrollArea};
 use iot_core::Esp32CommMode;
 use iot_esp32::LineEnding;
 
 use crate::bridge::UiCommand;
 use crate::state::AppState;
 use crate::theme::{
-    danger_button, primary_button, subtle_button, surface_card, terminal_frame, BRAND_GOLD,
-    STATUS_ERR, STATUS_OK, STATUS_WARN, TEXT_MUTED, TEXT_PRIMARY, TEXT_SECONDARY,
+    danger_button, primary_button, subtle_button, surface_card, terminal_frame, ThemePalette,
 };
 
 const BAUDRATE_OPTIONS: &[&str] = &["115200", "921600", "57600", "38400", "9600"];
 
-pub fn show(ui: &mut egui::Ui, state: &mut AppState) {
+pub fn show(ui: &mut egui::Ui, state: &mut AppState, pal: &ThemePalette) {
     // 1. Panel Pemilih Mode Komunikasi Smart Hybrid (ADR-005)
-    surface_card().show(ui, |ui| {
+    surface_card(pal).show(ui, |ui| {
         ui.horizontal_wrapped(|ui| {
             ui.label(
                 RichText::new("Mode Komunikasi ESP32 (Smart Hybrid):")
                     .strong()
-                    .color(TEXT_PRIMARY),
+                    .color(pal.text_primary),
             );
             let mut mode_changed = false;
             {
@@ -57,9 +56,9 @@ pub fn show(ui: &mut egui::Ui, state: &mut AppState) {
     ui.add_space(6.0);
 
     // 2. Toolbar Koneksi USB Serial
-    surface_card().show(ui, |ui| {
+    surface_card(pal).show(ui, |ui| {
         ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new("Port USB:").color(TEXT_SECONDARY));
+            ui.label(RichText::new("Port USB:").color(pal.text_secondary));
             let selected_label = state
                 .usb_boards
                 .iter()
@@ -87,12 +86,12 @@ pub fn show(ui: &mut egui::Ui, state: &mut AppState) {
                     }
                 });
 
-            if ui.add(subtle_button("Scan Board")).clicked() {
+            if ui.add(subtle_button(pal, "Scan Board")).clicked() {
                 state.board_scanner_open = true;
                 state.bridge.send(UiCommand::ScanUsbBoards);
             }
             if ui
-                .add(subtle_button("↻"))
+                .add(subtle_button(pal, "Segarkan"))
                 .on_hover_text("Segarkan daftar port USB")
                 .clicked()
             {
@@ -112,7 +111,7 @@ pub fn show(ui: &mut egui::Ui, state: &mut AppState) {
                 if ui.add(danger_button("Putuskan USB")).clicked() {
                     state.bridge.send(UiCommand::DisconnectUsb);
                 }
-            } else if ui.add(primary_button("Hubungkan USB")).clicked() {
+            } else if ui.add(primary_button(pal, "Hubungkan USB")).clicked() {
                 let port = state.selected_usb_port.trim().to_string();
                 let baud = state.selected_baudrate.parse::<u32>().unwrap_or(115_200);
                 state.config.data_mut().last_serial_port = port.clone();
@@ -142,9 +141,9 @@ pub fn show(ui: &mut egui::Ui, state: &mut AppState) {
                 ScrollArea::vertical()
                     .id_salt("device_left_scroll")
                     .show(ui, |ui| {
-                        show_change_wifi_card(ui, state);
+                        show_change_wifi_card(ui, state, pal);
                         ui.add_space(6.0);
-                        show_device_info_card(ui, state);
+                        show_device_info_card(ui, state, pal);
                     });
             },
         );
@@ -155,25 +154,25 @@ pub fn show(ui: &mut egui::Ui, state: &mut AppState) {
             egui::vec2(right_w, avail_h),
             egui::Layout::top_down(egui::Align::LEFT),
             |ui| {
-                show_serial_monitor_card(ui, state);
+                show_serial_monitor_card(ui, state, pal);
             },
         );
     });
 
-    show_wifi_picker_modal(ui.ctx(), state);
+    show_wifi_picker_modal(ui.ctx(), state, pal);
 }
 
-fn show_change_wifi_card(ui: &mut egui::Ui, state: &mut AppState) {
-    surface_card().show(ui, |ui| {
+fn show_change_wifi_card(ui: &mut egui::Ui, state: &mut AppState, pal: &ThemePalette) {
+    surface_card(pal).show(ui, |ui| {
         ui.set_min_width(ui.available_width());
         ui.horizontal(|ui| {
             ui.label(
                 RichText::new("Konfigurasi Wi-Fi Perangkat (2.4 GHz)")
                     .strong()
-                    .color(TEXT_PRIMARY),
+                    .color(pal.text_primary),
             );
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add(subtle_button("Scan Wi-Fi")).clicked() {
+                if ui.add(subtle_button(pal, "Scan Wi-Fi")).clicked() {
                     state.wifi_picker_open = true;
                     state.bridge.send(UiCommand::ScanEsp32Wifi);
                 }
@@ -215,32 +214,32 @@ fn show_change_wifi_card(ui: &mut egui::Ui, state: &mut AppState) {
 
         ui.add_space(8.0);
         ui.horizontal_wrapped(|ui| {
-            if ui.add(primary_button("Simpan Wi-Fi")).clicked() {
+            if ui.add(primary_button(pal, "Simpan Wi-Fi")).clicked() {
                 state.bridge.send(UiCommand::ChangeEsp32Wifi {
                     ssid: state.wifi_ssid_input.clone(),
                     password: state.wifi_pass_input.clone(),
                 });
             }
-            if ui.add(subtle_button("Info Alat")).clicked() {
+            if ui.add(subtle_button(pal, "Info Alat")).clicked() {
                 state.bridge.send(UiCommand::RequestEsp32Info);
             }
-            if ui.add(subtle_button("Ping USB")).clicked() {
+            if ui.add(subtle_button(pal, "Ping USB")).clicked() {
                 state.bridge.send(UiCommand::PingEsp32Usb);
             }
-            if ui.add(subtle_button("Restart")).clicked() {
+            if ui.add(subtle_button(pal, "Restart")).clicked() {
                 state.bridge.send(UiCommand::RestartEsp32Usb);
             }
         });
     });
 }
 
-fn show_device_info_card(ui: &mut egui::Ui, state: &AppState) {
-    surface_card().show(ui, |ui| {
+fn show_device_info_card(ui: &mut egui::Ui, state: &AppState, pal: &ThemePalette) {
+    surface_card(pal).show(ui, |ui| {
         ui.set_min_width(ui.available_width());
         ui.label(
             RichText::new("Informasi & Telemetri Perangkat")
                 .strong()
-                .color(TEXT_PRIMARY),
+                .color(pal.text_primary),
         );
         ui.add_space(6.0);
 
@@ -270,11 +269,11 @@ fn show_device_info_card(ui: &mut egui::Ui, state: &AppState) {
                         ("MAC Address", "mac"),
                         ("Relay Tersimpan", "relay_count"),
                     ] {
-                        ui.label(RichText::new(label).color(TEXT_MUTED).size(11.5));
+                        ui.label(RichText::new(label).color(pal.text_muted).size(11.5));
                         ui.label(
                             RichText::new(field(key))
                                 .monospace()
-                                .color(TEXT_PRIMARY)
+                                .color(pal.text_primary)
                                 .size(11.5),
                         );
                         ui.end_row();
@@ -286,22 +285,22 @@ fn show_device_info_card(ui: &mut egui::Ui, state: &AppState) {
                     "Hubungkan ESP32 melalui USB lalu tekan 'Info Alat' untuk melihat telemetri chip, firmware, heap, dan status Wi-Fi.",
                 )
                 .size(11.5)
-                .color(TEXT_MUTED),
+                .color(pal.text_muted),
             );
         }
     });
 }
 
-fn show_serial_monitor_card(ui: &mut egui::Ui, state: &mut AppState) {
-    surface_card().show(ui, |ui| {
+fn show_serial_monitor_card(ui: &mut egui::Ui, state: &mut AppState, pal: &ThemePalette) {
+    surface_card(pal).show(ui, |ui| {
         ui.horizontal(|ui| {
             ui.label(
                 RichText::new("Serial Monitor (Real-Time)")
                     .strong()
-                    .color(TEXT_PRIMARY),
+                    .color(pal.text_primary),
             );
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add(subtle_button("Bersihkan")).clicked() {
+                if ui.add(subtle_button(pal, "Bersihkan")).clicked() {
                     state.serial_logs.clear();
                 }
                 ui.checkbox(&mut state.serial_auto_scroll, "Auto-scroll");
@@ -310,7 +309,7 @@ fn show_serial_monitor_card(ui: &mut egui::Ui, state: &mut AppState) {
 
         ui.add_space(4.0);
         let term_h = (ui.available_height() - 42.0).max(160.0);
-        terminal_frame().show(ui, |ui| {
+        terminal_frame(pal).show(ui, |ui| {
             ui.set_min_size(egui::vec2(ui.available_width(), term_h));
             let total = state.serial_logs.len();
             ScrollArea::vertical()
@@ -320,11 +319,11 @@ fn show_serial_monitor_card(ui: &mut egui::Ui, state: &mut AppState) {
                     for idx in range {
                         if let Some(line) = state.serial_logs.get(idx) {
                             let dir_color = if line.is_error {
-                                STATUS_ERR
+                                Color32::from_rgb(0xF8, 0x71, 0x71)
                             } else if line.direction == "TX" {
-                                BRAND_GOLD
+                                pal.log_esp32
                             } else {
-                                STATUS_OK
+                                Color32::from_rgb(0x34, 0xD3, 0x99)
                             };
                             ui.horizontal(|ui| {
                                 ui.spacing_mut().item_spacing.x = 6.0;
@@ -332,7 +331,7 @@ fn show_serial_monitor_card(ui: &mut egui::Ui, state: &mut AppState) {
                                     RichText::new(&line.timestamp)
                                         .monospace()
                                         .size(11.5)
-                                        .color(TEXT_MUTED),
+                                        .color(pal.terminal_muted),
                                 );
                                 ui.label(
                                     RichText::new(format!("[{}]", line.direction))
@@ -345,7 +344,7 @@ fn show_serial_monitor_card(ui: &mut egui::Ui, state: &mut AppState) {
                                     RichText::new(&line.text)
                                         .monospace()
                                         .size(11.5)
-                                        .color(TEXT_PRIMARY),
+                                        .color(pal.terminal_text),
                                 );
                             });
                         }
@@ -355,16 +354,16 @@ fn show_serial_monitor_card(ui: &mut egui::Ui, state: &mut AppState) {
 
         ui.add_space(6.0);
         ui.horizontal(|ui| {
-            let input_w = (ui.available_width() - 210.0).max(120.0);
+            let input_w = (ui.available_width() - 232.0).max(110.0);
             let resp = ui.add_sized(
                 [input_w, 28.0],
                 egui::TextEdit::singleline(&mut state.serial_send_input)
-                    .hint_text("Kirim perintah serial manual (mis. PING, GET_INFO)..."),
+                    .hint_text("Kirim perintah serial (PING, GET_INFO)..."),
             );
             let enter_pressed = resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
 
             egui::ComboBox::from_id_salt("serial_line_ending_combo")
-                .width(120.0)
+                .width(96.0)
                 .selected_text(state.serial_line_ending.label())
                 .show_ui(ui, |ui| {
                     for le in LineEnding::ALL {
@@ -372,7 +371,10 @@ fn show_serial_monitor_card(ui: &mut egui::Ui, state: &mut AppState) {
                     }
                 });
 
-            if (enter_pressed || ui.add(primary_button("Kirim")).clicked())
+            if (enter_pressed
+                || ui
+                    .add_sized([62.0, 28.0], primary_button(pal, "Kirim"))
+                    .clicked())
                 && !state.serial_send_input.is_empty()
             {
                 let msg = std::mem::take(&mut state.serial_send_input);
@@ -385,7 +387,7 @@ fn show_serial_monitor_card(ui: &mut egui::Ui, state: &mut AppState) {
     });
 }
 
-fn show_wifi_picker_modal(ctx: &egui::Context, state: &mut AppState) {
+fn show_wifi_picker_modal(ctx: &egui::Context, state: &mut AppState, pal: &ThemePalette) {
     if !state.wifi_picker_open {
         return;
     }
@@ -400,7 +402,7 @@ fn show_wifi_picker_modal(ctx: &egui::Context, state: &mut AppState) {
             if state.scanned_wifi_networks.is_empty() {
                 ui.label(
                     RichText::new("Memindai jaringan Wi-Fi dari ESP32... pastikan USB terhubung.")
-                        .color(STATUS_WARN),
+                        .color(pal.status_warn),
                 );
             } else {
                 ScrollArea::vertical().max_height(260.0).show(ui, |ui| {

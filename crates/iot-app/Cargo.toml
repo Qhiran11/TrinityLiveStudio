@@ -5,7 +5,11 @@ edition.workspace = true
 authors.workspace = true
 license.workspace = true
 rust-version.workspace = true
-description = "Trinity Live Studio — Aplikasi Desktop Minimalis Pure Rust (egui/eframe) untuk Trinity Entertainment Agency (Engineered by QHIRAN)"
+description = "Trinity Live Studio — Aplikasi Desktop Minimalis Pure Rust (egui/eframe) untuk Trinity Rise Agency (Engineered by QHIRAN)"
+
+[features]
+default = []
+guide-capture = []
 
 [lints]
 workspace = true

@@ -21,7 +21,14 @@ from docx.shared import Inches, Pt, RGBColor
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 LOGO_PATH = ROOT_DIR / "assets" / "logo.png"
+SHOTS_DIR = ROOT_DIR / "docs" / "client" / "guide_screenshots"
 OUTPUT_PATH = ROOT_DIR / "docs" / "client" / "Trinity_Live_Studio_User_Guide.docx"
+DIST_OUTPUT_PATH = (
+    ROOT_DIR
+    / "dist"
+    / "TrinityLiveStudio-v3.0.0-win64"
+    / "Trinity_Live_Studio_User_Guide.docx"
+)
 
 # Palet Warna Profesional (Obsidian Velvet & Champagne Gold Print & Digital Edition)
 HEX_OBSIDIAN = "12100E"
@@ -208,12 +215,14 @@ def add_bullet(doc: Document, bold_lead: str, text: str):
     return p
 
 
-def add_step(doc: Document, number: int, lead: str, text: str):
+def add_step(doc: Document, number: int, lead: str, text: str, keep_with_next: bool = False):
     p = doc.add_paragraph()
     p.paragraph_format.left_indent = Inches(0.32)
     p.paragraph_format.first_line_indent = Inches(-0.24)
+    p.paragraph_format.space_before = Pt(3)
     p.paragraph_format.space_after = Pt(4)
     p.paragraph_format.line_spacing = 1.16
+    p.paragraph_format.keep_with_next = keep_with_next
 
     num = p.add_run(f"{number}.  ")
     num.font.name = FONT_PRIMARY
@@ -233,6 +242,66 @@ def add_step(doc: Document, number: int, lead: str, text: str):
     r.font.size = Pt(10)
     r.font.color.rgb = RGB_BODY
     return p
+
+
+def add_framed_screenshot(
+    doc: Document,
+    filename: str,
+    caption: str,
+    width_in: float = 5.75,
+    space_after: float = 8,
+):
+    """Menyisipkan tangkapan layar aplikasi nyata dalam bingkai tipis elegan (gaya Modul Langkah Kerja)."""
+    img_path = SHOTS_DIR / filename
+    if not img_path.exists():
+        raise FileNotFoundError(f"Screenshot panduan tidak ditemukan: {img_path}")
+
+    tbl = doc.add_table(rows=1, cols=1)
+    tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+    tbl.autofit = False
+
+    # Cegah pemotongan gambar lintas halaman
+    tr_pr = tbl.rows[0]._tr.get_or_add_trPr()
+    tr_pr.append(OxmlElement("w:cantSplit"))
+
+    cell = tbl.cell(0, 0)
+    cell.width = Inches(width_in + 0.16)
+    set_cell_shading(cell, "FFFFFF")
+    set_cell_margins(cell, top=55, bottom=55, left=75, right=75)
+    border_spec = ("single", 6, HEX_CYAN_BORDER)
+    set_cell_borders(cell, top=border_spec, bottom=border_spec, left=border_spec, right=border_spec)
+
+    p_img = cell.paragraphs[0]
+    p_img.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p_img.paragraph_format.space_before = Pt(0)
+    p_img.paragraph_format.space_after = Pt(0)
+    p_img.paragraph_format.keep_with_next = True
+    p_img.add_run().add_picture(str(img_path), width=Inches(width_in))
+
+    cap = doc.add_paragraph()
+    cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    cap.paragraph_format.space_before = Pt(3)
+    cap.paragraph_format.space_after = Pt(space_after)
+    rc = cap.add_run(caption)
+    rc.font.name = FONT_PRIMARY
+    rc.font.size = Pt(8.5)
+    rc.font.italic = True
+    rc.font.color.rgb = RGB_MUTED
+
+
+def add_step_with_screenshot(
+    doc: Document,
+    number: int,
+    lead: str,
+    text: str,
+    filename: str,
+    caption: str,
+    width_in: float = 5.75,
+):
+    """Pola langkah kerja bergambar seperti bagian IV. LANGKAH KERJA modul praktikum:
+    langkah bernomor yang terkunci (keep_with_next) tepat di atas screenshot aplikasi nyatanya."""
+    add_step(doc, number, lead, text, keep_with_next=True)
+    add_framed_screenshot(doc, filename, caption, width_in=width_in)
 
 
 def add_callout(doc: Document, title: str, body: str, kind: str = "tip", add_spacer: bool = True):
@@ -410,8 +479,8 @@ def build_cover_page(doc: Document):
     set_table_borders(meta_tbl, color=HEX_BORDER_SOFT, sz=4)
     meta_rows = [
         ("Edisi Klien", "Trinity Rise Agency"),
-        ("Versi Aplikasi", "Trinity Live Studio v3.0.0 (Rilis Resmi)"),
-        ("Versi Panduan", "Edisi 2.0 — Rilis Final Studio"),
+        ("Versi Aplikasi", "Trinity Live Studio v3.0.0 (Mode Terang & Gelap · Hybrid)"),
+        ("Versi Panduan", "Edisi 3.0 — Panduan Langkah Kerja Bergambar"),
         ("Target Pembaca", "Operator Studio, Host / Crew LIVE, dan Teknisi Perangkat Rig"),
     ]
     for i, (k, v) in enumerate(meta_rows):
@@ -456,10 +525,10 @@ def build_cover_page(doc: Document):
 def setup_headers_and_footers(doc: Document):
     section = doc.sections[0]
     section.different_first_page_header_footer = True
-    section.top_margin = Inches(0.85)
-    section.bottom_margin = Inches(0.85)
-    section.left_margin = Inches(1.0)
-    section.right_margin = Inches(1.0)
+    section.top_margin = Inches(0.70)
+    section.bottom_margin = Inches(0.70)
+    section.left_margin = Inches(0.95)
+    section.right_margin = Inches(0.95)
 
     # Header halaman isi
     header = section.header
@@ -593,30 +662,46 @@ def build_document():
         [2.2, 4.3],
     )
 
-    add_section_heading(doc, "1.2 Mengenal Tata Letak Aplikasi")
+    add_section_heading(doc, "1.2 Langkah Kerja A — Membuka Aplikasi & Mengenal Tampilan Hybrid", page_break=True)
     add_body(
         doc,
-        "Aplikasi dirancang dengan tampilan desktop minimalis agar operator mudah memantau "
-        "kondisi siaran dalam sekali pandang:",
+        "Ikuti langkah-langkah bergambar berikut untuk mengenal layar pembuka, antarmuka utama "
+        "Mode Terang (bawaan sesuai logo putih-emas Trinity Rise Agency), pergantian Mode Gelap, "
+        "serta notifikasi popup melayang:",
     )
-    add_bullet(
+    add_step_with_screenshot(
         doc,
-        "Menu Navigasi Samping Kiri: ",
-        "Menyediakan 4 halaman utama yang selalu mudah dijangkau — Live Monitor, Aktuator & Kombo, "
-        "Perangkat & Wi-Fi, serta Pengaturan. Perpindahan antar halaman tidak menghentikan siaran yang sedang berjalan.",
+        1,
+        "Jalankan Aplikasi & Lihat Layar Pembuka Resmi: ",
+        "Klik ganda ikon Trinity Live Studio di folder rilis. Layar pembuka resmi Trinity Rise "
+        "Agency akan muncul sekitar 3 detik saat mesin studio menyiapkan koneksi (klik di mana "
+        "saja atau tekan Esc untuk langsung masuk).",
+        "00_splash_screen.png",
+        "Gambar 1.1 — Layar pembuka resmi Trinity Rise Agency (Porcelain-White & Champagne Gold).",
+        width_in=4.45,
     )
-    add_bullet(
+    add_step_with_screenshot(
         doc,
-        "Indikator Status & Layar Pembuka Cepat: ",
-        "Saat aplikasi dibuka, tampil animasi pembuka resmi Trinity Rise Agency (Anda dapat "
-        "mengklik layar atau menekan Esc untuk langsung masuk). Di bagian atas layar kerja selalu "
-        "tampil indikator status koneksi perangkat (USB Direct / Wi-Fi / Offline) dan indikator LIVE Aktif.",
+        2,
+        "Kenali Tata Letak Utama (Mode Terang — Standar Bawaan): ",
+        "Setelah masuk, tampil halaman Live Monitor dengan Menu Navigasi Kiri (4 halaman utama), "
+        "Header Atas (sakelar Terang | Gelap, status LIVE & koneksi perangkat, tombol Stop Darurat), "
+        "4 kartu metrik ringkas, serta konsol aktivitas real-time.",
+        "01_live_monitor_light.png",
+        "Gambar 1.2 — Tampilan utama halaman Live Monitor pada Mode Terang (Ivory Atelier & Gold).",
+        width_in=5.75,
     )
-    add_bullet(
+    add_step_with_screenshot(
         doc,
-        "Tombol Stop Darurat: ",
-        "Tersedia di sudut kanan atas pada setiap halaman, di halaman Live Monitor, maupun di halaman "
-        "Aktuator & Kombo untuk mematikan seluruh perangkat fisik seketika kapan pun dibutuhkan.",
+        3,
+        "Ubah Mode Terang ↔ Gelap (Hybrid) & Pahami Popup Notifikasi Melayang: ",
+        "Untuk kondisi ruangan studio yang redup agar layar tidak menyilaukan kamera, klik tombol "
+        "Gelap pada sakelar Terang | Gelap di kanan atas. Seluruh notifikasi status maupun "
+        "peringatan tampil sebagai popup melayang di pojok kanan atas di atas layar utama sehingga "
+        "tidak pernah menggeser tata letak tombol kerja Anda.",
+        "03_live_monitor_dark_hybrid.png",
+        "Gambar 1.3 — Tampilan Mode Gelap (Obsidian Velvet & Gold) beserta Popup Notifikasi Melayang.",
+        width_in=5.75,
     )
 
     # =====================================================================
@@ -698,29 +783,35 @@ def build_document():
         kind="tip",
     )
 
-    add_section_heading(doc, "2.3 Cara Menghubungkan Perangkat Kontrol")
-    add_step(
+    add_section_heading(doc, "2.3 Langkah Kerja B — Menghubungkan Perangkat Kontrol (USB / Wi-Fi)", page_break=True)
+    add_step_with_screenshot(
         doc,
         1,
-        "Koneksi via Kabel USB Langsung: ",
-        "Colokkan kabel USB dari kotak kontrol ke komputer. Buka halaman Perangkat & Wi-Fi (atau klik "
-        "indikator USB di atas), tekan tombol Scan USB Board, pilih perangkat yang ditandai sebagai "
-        "perangkat kontrol studio, lalu klik Hubungkan.",
+        "Buka Halaman Perangkat ESP32 & Pilih Mode Koneksi: ",
+        "Colokkan kabel USB data dari kotak kontrol ke komputer, lalu buka menu Perangkat ESP32 di "
+        "sidebar kiri. Pilih mode USB Wired Direct (Direkomendasikan) pada panel atas. Pada halaman "
+        "yang sama tersedia panel konfigurasi Wi-Fi 2.4 GHz, telemetri alat, dan Serial Monitor.",
+        "04_esp32_device_usb.png",
+        "Gambar 2.1 — Halaman Perangkat ESP32: pemilihan Mode Smart Hybrid, toolbar USB, Wi-Fi & Serial Monitor.",
+        width_in=4.55,
     )
-    add_step(
+    add_step_with_screenshot(
         doc,
         2,
-        "Koneksi via Wi-Fi (Bila Memakai Mode Wi-Fi / Hybrid): ",
-        "Pastikan Wi-Fi kotak kontrol sudah terhubung ke router yang sama dengan komputer. Pada "
-        "halaman Live Monitor, klik Cari & Hubungkan Otomatis. Jika jaringan membatasi pencarian "
-        "otomatis, masukkan alamat IP perangkat pada kolom IP Manual lalu klik Hubungkan.",
+        "Pindai Port Otomatis dengan Scan Board & Hubungkan: ",
+        "Klik tombol Scan Board untuk membuka jendela pemindai otomatis (memperbarui daftar tiap "
+        "1,2 detik). Perangkat kotak kontrol studio otomatis ditandai label hijau di urutan atas — "
+        "cukup klik Pilih & Hubungkan.",
+        "05_board_scanner_dialog.png",
+        "Gambar 2.2 — Popup Pemindai Board USB (Auto-Scan Live) untuk mendeteksi dan menyambungkan alat.",
+        width_in=4.55,
     )
     add_step(
         doc,
         3,
-        "Pastikan Status Hijau: ",
-        "Setelah tersambung, indikator koneksi di bagian atas akan berubah menjadi hijau dan "
-        "menampilkan jalur aktif yang digunakan (USB Langsung atau Wi-Fi).",
+        "Pastikan Status Hijau di Header & Sidebar: ",
+        "Setelah tersambung, pil status di kanan atas berubah menjadi hijau (USB Direct Aktif "
+        "atau Wi-Fi TCP Aktif) dan kartu ringkas Transport di kiri bawah menampilkan port aktif.",
     )
 
     # =====================================================================
@@ -781,11 +872,17 @@ def build_document():
         "jenis interaksi apa saja yang boleh diteruskan ke perangkat fisik. Secara standar, Komentar "
         "dimatikan agar perangkat tidak terus menyala saat obrolan ramai, namun dapat dinyalakan kapan saja.",
     )
-    add_step(
+    add_step_with_screenshot(
         doc,
         4,
-        "Mengakhiri Sesi: ",
-        "Setelah siaran selesai, klik Berhenti untuk memutus pemantauan dengan rapi.",
+        "Pantau Statistik, Notifikasi Melayang & Akhiri Sesi dengan Rapi: ",
+        "Selama siaran berlangsung, setiap pemberitahuan penting (koneksi berhasil, akun ditemukan "
+        "LIVE, atau peringatan) muncul sebagai kartu popup melayang di sudut kanan atas dengan "
+        "tombol tutup (×) dan bilah hitung mundur otomatis. Setelah siaran selesai, klik tombol "
+        "merah Berhenti.",
+        "02_live_monitor_floating_toast.png",
+        "Gambar 3.1 — Halaman Live Monitor aktif dengan Popup Notifikasi Melayang di sudut kanan atas.",
+        width_in=5.75,
     )
 
     add_callout(
@@ -808,11 +905,18 @@ def build_document():
         "kotak kontrol, dan Bagian 2 untuk menentukan hadiah apa yang memicu perangkat tersebut.",
     )
 
-    add_section_heading(doc, "4.1 Menambah & Mengatur Perangkat Output (Maks. 16 Channel)")
-    add_body(
+    add_section_heading(doc, "4.1 Langkah Kerja D — Menambah & Mengatur Perangkat Output (Maks. 16 Channel)")
+    add_step_with_screenshot(
         doc,
-        "Buka sub-halaman 1. Output & Pin Relay, lalu klik Tambah Perangkat untuk mendaftarkan "
-        "setiap alat yang terpasang di rig Anda:",
+        1,
+        "Buka Sub-tab 1 (Output & Pin), Atur Channel & Klik Simpan & Kirim: ",
+        "Buka menu Aktuator & Kombo di sidebar kiri, lalu pilih sub-tab 1. Output & Pin. Klik "
+        "Edit pada channel yang ada (atau + Channel Baru), sesuaikan Nama Alat, Pin GPIO Aman, "
+        "Logika Relay (Active-HIGH / Active-LOW), Durasi, Cooldown, dan Mode Anti-Spam di panel "
+        "kanan, lalu klik Simpan Perubahan diikuti tombol emas Simpan & Kirim di toolbar atas.",
+        "06_actuator_outputs.png",
+        "Gambar 4.1 — Halaman Aktuator & Kombo (Sub-tab 1: Daftar 12 Channel Output & Editor Pin).",
+        width_in=4.45,
     )
     add_bullet(
         doc,
@@ -854,6 +958,17 @@ def build_document():
     )
 
     add_section_heading(doc, "4.2 Panduan Keselamatan Pin Perangkat Kontrol", page_break=True)
+    add_step_with_screenshot(
+        doc,
+        2,
+        "Periksa Panduan Keselamatan Pin & Rangkaian Rig 12V di Dalam Aplikasi: ",
+        "Klik tombol Panduan Pin pada toolbar Aktuator & Kombo untuk membuka ringkasan langsung "
+        "19 pin aman, 15 pin terlarang, serta tips keselamatan modul relay 12V dan 5V sebelum "
+        "menyambungkan kabel di panggung.",
+        "10_wiring_guide_dialog.png",
+        "Gambar 4.2 — Popup Panduan Keselamatan Pin & Rangkaian Rig 12V di dalam aplikasi.",
+        width_in=5.75,
+    )
     add_callout(
         doc,
         "Perlindungan Otomatis Pin Terlarang",
@@ -934,29 +1049,35 @@ def build_document():
         "ulang paket yang sudah pernah diproses. Cocok untuk reaksi super cepat pada gift kecil.",
     )
 
-    add_section_heading(doc, "5.3 Simulator Uji Aturan & Sinkronisasi ke Perangkat")
-    add_step(
+    add_section_heading(doc, "5.3 Langkah Kerja E — Menyusun Aturan Kombo & Simulator Dry-Run", page_break=True)
+    add_step_with_screenshot(
         doc,
         1,
-        "Uji Skenario di Simulator: ",
-        "Klik tombol Simulasi di halaman Aktuator. Pilih jenis event (misalnya Gift 200 Koin atau "
-        "50 Like) atau klik tombol cepat yang tersedia. Layar akan langsung menampilkan aturan dan "
-        "perangkat mana saja yang akan aktif. Anda juga dapat menekan tombol Eksekusi Fisik untuk "
-        "mengetes efek kombonya langsung di rig panggung.",
+        "Susun Aturan Pemicu & Kombo di Sub-tab 2: ",
+        "Klik sub-tab 2. Aturan & Kombo di halaman Aktuator & Kombo. Pilih Event TikTok (Gift / "
+        "Like / Follow / Share / Komentar), Mode Pencocokan, Nilai Target, serta centang satu atau "
+        "beberapa channel output sekaligus untuk membentuk efek kombo serentak.",
+        "07_actuator_rules.png",
+        "Gambar 5.1 — Halaman Aktuator & Kombo (Sub-tab 2: Daftar Aturan Pemicu & Editor Kombo).",
+        width_in=4.50,
     )
-    add_step(
+    add_step_with_screenshot(
         doc,
         2,
-        "Simpan & Kirim ke Perangkat: ",
-        "Setiap kali selesai menambah atau mengubah daftar perangkat, klik Simpan & Kirim agar "
-        "pengaturan tersimpan permanen di memori kotak kontrol (tetap tersimpan meskipun listrik mati).",
+        "Uji Skenario Koin & Kombo di Simulator (Tanpa Perlu LIVE): ",
+        "Klik tombol Simulasi di toolbar atas. Tekan chip cepat (misalnya 200 Kombo atau 1000 ALL) "
+        "atau isi nilai kustom. Aplikasi langsung menampilkan daftar aturan dan perangkat yang cocok, "
+        "lalu klik Eksekusi Fisik ke ESP32 Sekarang untuk menguji nyala fisik di rig panggung.",
+        "09_simulator_dialog.png",
+        "Gambar 5.2 — Popup Simulator Uji Aturan & Kombo (Dry-Run) dengan uji 200 Koin Kombo.",
+        width_in=4.50,
     )
     add_step(
         doc,
         3,
-        "Baca dari Perangkat: ",
-        "Jika Anda menghubungkan kotak kontrol ke komputer lain, klik Baca Perangkat untuk menarik "
-        "kembali daftar pin perangkat yang tersimpan di dalam alat.",
+        "Sinkronisasi ke Kotak Kontrol (Simpan & Kirim / Baca ESP32): ",
+        "Setiap kali selesai mengubah channel pin, tekan Simpan & Kirim agar tersimpan permanen di "
+        "memori perangkat. Bila berpindah komputer, klik Baca ESP32 untuk menarik daftar pin kembali.",
     )
 
     # =====================================================================
@@ -966,8 +1087,20 @@ def build_document():
     add_body(
         doc,
         "Agar operator tidak perlu mengisi puluhan perangkat dari nol, Trinity Live Studio "
-        "menyediakan 2 template siap pakai di menu Profil / Template. Seluruh isi template "
-        "sepenuhnya dapat diedit, ditambah, atau dihapus sesuai kreativitas acara Anda.",
+        "menyediakan template siap pakai (Rig 12-Ch Aktual, Interactive Chaos, dan Starter) di "
+        "jendela Profil & Preset. Seluruh isi template sepenuhnya dapat diedit, ditambah, atau "
+        "dihapus sesuai kreativitas acara Anda.",
+    )
+    add_step_with_screenshot(
+        doc,
+        1,
+        "Buka Menu Profil & Preset untuk Memuat Template & Mode Gift Streak: ",
+        "Pada halaman Aktuator & Kombo, klik tombol Profil & Preset. Pilih Mode Gift Streak yang "
+        "diinginkan, klik tombol template siap pakai (mis. Muat Rig 12-Ch Aktual), atau gunakan "
+        "tombol Ekspor / Impor Profil (.json) untuk mencadangkan konfigurasi tiap tema acara.",
+        "08_profile_presets_dialog.png",
+        "Gambar 6.1 — Popup Profil, Template Siap Pakai (Rig 12-Ch / Chaos / Starter) & Ekspor-Impor.",
+        width_in=5.75,
     )
 
     add_section_heading(doc, "6.1 Template Interactive Chaos (11 Perangkat + 14 Aturan)")
@@ -1087,10 +1220,18 @@ def build_document():
     # =====================================================================
     add_chapter_heading(doc, "8", "Pengaturan Aplikasi & Pembaruan Mandiri")
 
-    add_section_heading(doc, "8.1 Preferensi Otomasi & Koneksi")
-    add_body(
+    add_section_heading(doc, "8.1 Langkah Kerja G — Pengaturan Protokol, Tema Hybrid & Pembaruan Mandiri")
+    add_step_with_screenshot(
         doc,
-        "Pada halaman Pengaturan, operator dapat menyesuaikan perilaku aplikasi sesuai alur kerja studio:",
+        1,
+        "Atur Parameter Koneksi, Mode Tampilan & Cek Pembaruan Konektor: ",
+        "Buka menu Pengaturan di sidebar kiri. Kolom kiri mengatur parameter perangkat, pilihan "
+        "Tampilan Aplikasi (Mode Terang / Gelap), dan 3 sakelar otomasi; kolom kanan atas "
+        "mengelola Pembaruan Konektor TikTok LIVE 1-klik; kolom kanan bawah memuat informasi "
+        "edisi klien Trinity Rise Agency dan tombol Verifikasi Tanda Tangan Digital.",
+        "11_settings_page.png",
+        "Gambar 8.1 — Halaman Pengaturan: Parameter Perangkat, Hybrid Mode, Updater Mandiri & Lisensi.",
+        width_in=3.65,
     )
     add_bullet(
         doc,
@@ -1145,12 +1286,17 @@ def build_document():
         "versi sebelum pembaruan terakhir, atau Reset Bawaan untuk memulihkan ke pengaturan awal aplikasi.",
     )
 
-    add_section_heading(doc, "8.3 Memeriksa Keaslian Aplikasi & Hak Cipta")
-    add_body(
+    add_section_heading(doc, "8.3 Memeriksa Keaslian Aplikasi & Hak Cipta", page_break=True)
+    add_step_with_screenshot(
         doc,
-        "Buka jendela Tentang & Keaslian Aplikasi dari halaman Pengaturan untuk melihat versi "
-        "aplikasi, informasi edisi klien Trinity Rise Agency, lisensi resmi QHIRAN Studio, "
-        "serta status pemeriksaan keaslian berkas aplikasi:",
+        2,
+        "Buka Verifikasi Tanda Tangan Digital & Keaslian Aplikasi: ",
+        "Klik tombol emas Verifikasi Tanda Tangan Digital di halaman Pengaturan (atau klik kredit "
+        "halus di sudut kiri bawah sidebar) untuk memeriksa segel keaslian berkas, identitas "
+        "lisensi Trinity Rise Agency, dan salin sidik jari verifikasi resmi.",
+        "12_signature_dialog.png",
+        "Gambar 8.2 — Popup Keaslian & Tanda Tangan Digital Aplikasi (Status Terverifikasi Resmi).",
+        width_in=5.75,
     )
     add_styled_table(
         doc,
@@ -1279,6 +1425,30 @@ def build_document():
     OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     doc.save(str(OUTPUT_PATH))
     print(f"GENERATED_OK: {OUTPUT_PATH}")
+
+    # Sinkronkan juga ke folder bundel dist/ agar paket distribusi langsung mutakhir
+    if DIST_OUTPUT_PATH.parent.exists():
+        import shutil
+        shutil.copyfile(str(OUTPUT_PATH), str(DIST_OUTPUT_PATH))
+        print(f"SYNCED_DIST_OK: {DIST_OUTPUT_PATH}")
+
+    # Audit sterilisasi otomatis (CLEAN_ZERO_LEAKS) — pastikan nol istilah kode/sensitif bocor
+    forbidden_terms = [
+        "egui", "eframe", "pyinstaller", "tokio", "cargo", "rustc", "customtkinter",
+        "c:\\users\\yoga", ".pfx", "private_key", "unwrap(", "serde",
+    ]
+    all_text = []
+    for p in doc.paragraphs:
+        all_text.append(p.text)
+    for t in doc.tables:
+        for row in t.rows:
+            for cell in row.cells:
+                all_text.append(cell.text)
+    blob = "\n".join(all_text).lower()
+    leaks = [term for term in forbidden_terms if term in blob]
+    if leaks:
+        raise RuntimeError(f"SENSITIVE_AUDIT_FAILED: ditemukan istilah sensitif: {leaks}")
+    print("SENSITIVE_AUDIT: CLEAN_ZERO_LEAKS")
 
 
 if __name__ == "__main__":

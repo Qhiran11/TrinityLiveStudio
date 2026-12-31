@@ -1,6 +1,6 @@
 //! 3 Dialog Interaktif Halaman Aktuator:
 //! 1. `EventSimulatorDialog` (dry-run + chip uji cepat + eksekusi fisik ke ESP32)
-//! 2. `ProfileToolsDialog` (Preset Interactive Chaos / Starter, Gift Streak Mode, Export/Import JSON)
+//! 2. `ProfileToolsDialog` (Preset Rig 12-Ch / Interactive Chaos / Starter, Gift Streak Mode, Export/Import JSON)
 //! 3. `WiringGuideDialog` (Panduan keselamatan 19 pin aman & wiring solenoid 12V)
 
 use std::fs;
@@ -14,18 +14,15 @@ use iot_core::{
 
 use crate::bridge::UiCommand;
 use crate::state::AppState;
-use crate::theme::{
-    primary_button, subtle_button, BRAND_GOLD, STATUS_ERR, STATUS_OK, STATUS_WARN, TEXT_MUTED,
-    TEXT_PRIMARY, TEXT_SECONDARY,
-};
+use crate::theme::{primary_button, subtle_button, ThemePalette};
 
-pub fn show_all(ctx: &egui::Context, state: &mut AppState) {
-    show_simulator_dialog(ctx, state);
-    show_profile_tools_dialog(ctx, state);
-    show_wiring_guide_dialog(ctx, state);
+pub fn show_all(ctx: &egui::Context, state: &mut AppState, pal: &ThemePalette) {
+    show_simulator_dialog(ctx, state, pal);
+    show_profile_tools_dialog(ctx, state, pal);
+    show_wiring_guide_dialog(ctx, state, pal);
 }
 
-fn show_simulator_dialog(ctx: &egui::Context, state: &mut AppState) {
+fn show_simulator_dialog(ctx: &egui::Context, state: &mut AppState, pal: &ThemePalette) {
     if !state.simulator.open {
         return;
     }
@@ -35,16 +32,16 @@ fn show_simulator_dialog(ctx: &egui::Context, state: &mut AppState) {
         .open(&mut open)
         .resizable(true)
         .default_width(540.0)
+        .default_pos(ctx.screen_rect().center() - egui::vec2(270.0_f32, 170.0_f32))
         .show(ctx, |ui| {
             ui.label(
                 RichText::new(
                     "Uji skenario Koin atau Tap-Tap tanpa perlu LIVE TikTok. Klik tombol cepat di bawah atau isi nilai kustom:",
                 )
-                .color(TEXT_SECONDARY),
+                .color(pal.text_secondary),
             );
             ui.add_space(6.0);
 
-            // Chip Uji Cepat
             let quick_chips: &[(&str, EventType, u32)] = &[
                 ("1 Koin", EventType::Gift, 1),
                 ("5 Koin", EventType::Gift, 5),
@@ -59,7 +56,7 @@ fn show_simulator_dialog(ctx: &egui::Context, state: &mut AppState) {
             ];
             ui.horizontal_wrapped(|ui| {
                 for &(label, ev, val) in quick_chips {
-                    if ui.add(subtle_button(label)).clicked() {
+                    if ui.add(subtle_button(pal, label)).clicked() {
                         state.simulator.event = ev;
                         state.simulator.value = val;
                         state.simulator.gift_name.clear();
@@ -101,28 +98,28 @@ fn show_simulator_dialog(ctx: &egui::Context, state: &mut AppState) {
             if matches.is_empty() {
                 ui.label(
                     RichText::new("Tidak ada aturan/perangkat yang cocok dengan simulasi ini.")
-                        .color(STATUS_WARN),
+                        .color(pal.status_warn),
                 );
             } else {
                 ui.label(
                     RichText::new(format!("{} aturan cocok:", matches.len()))
                         .strong()
-                        .color(STATUS_OK),
+                        .color(pal.status_ok),
                 );
                 for m in &matches {
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new("•").color(BRAND_GOLD));
-                        ui.label(RichText::new(&m.rule_name).strong().color(TEXT_PRIMARY));
+                        ui.label(RichText::new("•").color(pal.brand_gold_text));
+                        ui.label(RichText::new(&m.rule_name).strong().color(pal.text_primary));
                         ui.label(
                             RichText::new(format!("-> {}", m.relay_names.join(", ")))
-                                .color(TEXT_SECONDARY),
+                                .color(pal.text_secondary),
                         );
                     });
                 }
 
                 ui.add_space(8.0);
                 if ui
-                    .add(primary_button("⚡ Eksekusi Fisik ke ESP32 Sekarang"))
+                    .add(primary_button(pal, "Eksekusi Fisik ke ESP32 Sekarang"))
                     .clicked()
                 {
                     for m in &matches {
@@ -138,7 +135,7 @@ fn show_simulator_dialog(ctx: &egui::Context, state: &mut AppState) {
     state.simulator.open = open;
 }
 
-fn show_profile_tools_dialog(ctx: &egui::Context, state: &mut AppState) {
+fn show_profile_tools_dialog(ctx: &egui::Context, state: &mut AppState, pal: &ThemePalette) {
     if !state.profile_dialog_open {
         return;
     }
@@ -148,6 +145,7 @@ fn show_profile_tools_dialog(ctx: &egui::Context, state: &mut AppState) {
         .open(&mut open)
         .resizable(false)
         .default_width(560.0)
+        .default_pos(ctx.screen_rect().center() - egui::vec2(280.0_f32, 185.0_f32))
         .show(ctx, |ui| {
             ui.label(RichText::new("1. Mode Perhitungan Gift Streak (Anti Double-Fire)").strong());
             let mut streak_changed = false;
@@ -173,11 +171,13 @@ fn show_profile_tools_dialog(ctx: &egui::Context, state: &mut AppState) {
             }
 
             ui.separator();
-            ui.label(RichText::new("2. Template Konfigurasi Siap Pakai (100% Dapat Diedit)").strong());
+            ui.label(
+                RichText::new("2. Template Konfigurasi Siap Pakai (100% Dapat Diedit)").strong(),
+            );
             ui.add_space(4.0);
             ui.horizontal_wrapped(|ui| {
                 if ui
-                    .add(primary_button("Muat Rig 12-Ch Aktual (Active-HIGH)"))
+                    .add(primary_button(pal, "Muat Rig 12-Ch Aktual (Active-HIGH)"))
                     .clicked()
                 {
                     let (relays, rules) = build_rig_12ch_active_high_preset();
@@ -190,7 +190,7 @@ fn show_profile_tools_dialog(ctx: &egui::Context, state: &mut AppState) {
                     );
                 }
                 if ui
-                    .add(subtle_button("Muat Interactive Chaos (11+14)"))
+                    .add(subtle_button(pal, "Muat Interactive Chaos (11+14)"))
                     .clicked()
                 {
                     let (relays, rules) = build_interactive_chaos_preset();
@@ -202,7 +202,7 @@ fn show_profile_tools_dialog(ctx: &egui::Context, state: &mut AppState) {
                         "Template Interactive Chaos (11 Output + 14 Aturan · Active-HIGH) dimuat! Tekan 'Simpan & Kirim' untuk kirim ke ESP32.",
                     );
                 }
-                if ui.add(subtle_button("Muat Starter (2+2)")).clicked() {
+                if ui.add(subtle_button(pal, "Muat Starter (2+2)")).clicked() {
                     let (relays, rules) = build_simple_starter_preset();
                     state.config.data_mut().relays = relays;
                     state.config.data_mut().trigger_rules = rules;
@@ -216,14 +216,14 @@ fn show_profile_tools_dialog(ctx: &egui::Context, state: &mut AppState) {
                     "Peta Rig 12-Ch Aktual (Active-HIGH / Jumper H): M1 [12V] = 22, 21, 18, 19 · M2 [12V] = 27, 14, 13, 23 · M3 [5V] = 32, 33, 25, 26",
                 )
                 .size(11.0)
-                .color(TEXT_SECONDARY),
+                .color(pal.text_secondary),
             );
 
             ui.separator();
             ui.label(RichText::new("3. Ekspor & Impor File Profil JSON v2").strong());
             ui.add_space(4.0);
             ui.horizontal(|ui| {
-                if ui.add(subtle_button("Ekspor Profil (.json)")).clicked() {
+                if ui.add(subtle_button(pal, "Ekspor Profil (.json)")).clicked() {
                     if let Some(path) = rfd::FileDialog::new()
                         .set_file_name("trinity_profile.json")
                         .add_filter("Profil JSON", &["json"])
@@ -247,7 +247,7 @@ fn show_profile_tools_dialog(ctx: &egui::Context, state: &mut AppState) {
                     }
                 }
 
-                if ui.add(subtle_button("Impor Profil (.json)")).clicked() {
+                if ui.add(subtle_button(pal, "Impor Profil (.json)")).clicked() {
                     if let Some(path) = rfd::FileDialog::new()
                         .add_filter("Profil JSON", &["json"])
                         .pick_file()
@@ -275,7 +275,7 @@ fn show_profile_tools_dialog(ctx: &egui::Context, state: &mut AppState) {
     state.profile_dialog_open = open;
 }
 
-fn show_wiring_guide_dialog(ctx: &egui::Context, state: &mut AppState) {
+fn show_wiring_guide_dialog(ctx: &egui::Context, state: &mut AppState, pal: &ThemePalette) {
     if !state.wiring_dialog_open {
         return;
     }
@@ -284,26 +284,27 @@ fn show_wiring_guide_dialog(ctx: &egui::Context, state: &mut AppState) {
     egui::Window::new("Panduan Keselamatan Pin & Rangkaian Rig 12V")
         .open(&mut open)
         .resizable(true)
-        .default_width(520.0)
+        .default_width(540.0)
         .default_height(420.0)
+        .default_pos(ctx.screen_rect().center() - egui::vec2(270.0_f32, 210.0_f32))
         .show(ctx, |ui| {
             ScrollArea::vertical().show(ui, |ui| {
                 ui.label(
                     RichText::new("Tips Anti-Gangguan Rig Banyak Solenoid Valve:")
                         .strong()
-                        .color(BRAND_GOLD),
+                        .color(pal.brand_gold_text),
                 );
-                ui.label("• Gunakan mode USB Wired Direct (Wi-Fi OFF) dengan kabel USB data ≤ 2m ber-ferrite.");
+                ui.label("• Gunakan mode USB Wired Direct (Wi-Fi OFF) dengan kabel USB data <= 2m ber-ferrite.");
                 ui.label("• Modul Relay 12V (M1: 22,21,18,19 & M2: 27,14,13,23): CABUT 5V ESP32 dari DC+, jumper WAJIB di H (Active-HIGH), dan hubungkan Common GND ke DC-.");
                 ui.label("• Modul Relay 5V (M3: 32,33,25,26): WAJIB tetap disuplai 5V pada DC+ (JANGAN diberi 12V!).");
                 ui.label("• Pasang adaptor daya 12V terpisah untuk modul relay & koil solenoid (jangan ambil dari USB PC).");
-                ui.label("• Pasang dioda flyback 1N4007 di setiap koil solenoid + kapasitor 470uF–1000uF pada 5V–GND ESP32.");
+                ui.label("• Pasang dioda flyback 1N4007 di setiap koil solenoid + kapasitor 470uF-1000uF pada 5V-GND ESP32.");
                 ui.separator();
 
                 ui.label(
                     RichText::new("19 Pin GPIO Output Aman ESP32:")
                         .strong()
-                        .color(STATUS_OK),
+                        .color(pal.status_ok),
                 );
                 for &(pin, desc) in SAFE_ESP32_PINS {
                     ui.label(RichText::new(format!("  • Pin {pin}: {desc}")).size(11.5));
@@ -313,13 +314,13 @@ fn show_wiring_guide_dialog(ctx: &egui::Context, state: &mut AppState) {
                 ui.label(
                     RichText::new("15 Pin Terlarang (Diblokir Otomatis):")
                         .strong()
-                        .color(STATUS_ERR),
+                        .color(pal.status_err),
                 );
                 for &(pin, reason) in FORBIDDEN_PIN_REASONS {
                     ui.label(
-                        RichText::new(format!("  ✕ GPIO {pin}: {reason}"))
+                        RichText::new(format!("  × GPIO {pin}: {reason}"))
                             .size(11.5)
-                            .color(TEXT_MUTED),
+                            .color(pal.text_muted),
                     );
                 }
             });

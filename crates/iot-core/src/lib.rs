@@ -20,7 +20,9 @@ pub mod streak;
 pub mod streamer_db;
 pub mod tiktok_utils;
 
-pub use config::{get_default_config_path, AppConfig, AppConfigData, ForwardEventsConfig};
+pub use config::{
+    get_default_config_path, AppConfig, AppConfigData, ForwardEventsConfig, UiThemeMode,
+};
 pub use error::CoreError;
 pub use gpio::{
     is_safe_gpio_pin, safe_pin_label, validate_gpio_pin, FORBIDDEN_PIN_REASONS, SAFE_ESP32_PINS,

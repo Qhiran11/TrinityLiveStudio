@@ -10,6 +10,51 @@ use serde::{Deserialize, Serialize};
 use crate::error::CoreError;
 use crate::relay::{Esp32CommMode, GiftStreakMode, RelayConfig, TriggerRule};
 
+/// Pilihan mode tampilan antarmuka desktop (*Hybrid Light/Dark Mode*).
+/// Default menggunakan `Light` agar menyatu penuh dengan logo resmi Trinity Rise berlatar putih.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum UiThemeMode {
+    #[default]
+    Light,
+    Dark,
+}
+
+impl UiThemeMode {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Light => "LIGHT",
+            Self::Dark => "DARK",
+        }
+    }
+
+    pub const fn is_dark(self) -> bool {
+        matches!(self, Self::Dark)
+    }
+
+    pub const fn toggle(self) -> Self {
+        match self {
+            Self::Light => Self::Dark,
+            Self::Dark => Self::Light,
+        }
+    }
+}
+
+impl Serialize for UiThemeMode {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+impl<'de> Deserialize<'de> for UiThemeMode {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let raw = String::deserialize(deserializer)?;
+        match raw.trim().to_uppercase().as_str() {
+            "DARK" | "GELAP" => Ok(Self::Dark),
+            _ => Ok(Self::Light),
+        }
+    }
+}
+
 fn default_true() -> bool {
     true
 }
@@ -110,6 +155,8 @@ pub struct AppConfigData {
     pub euler_api_key: String,
     #[serde(default)]
     pub last_serial_port: String,
+    #[serde(default)]
+    pub ui_theme: UiThemeMode,
 }
 
 impl Default for AppConfigData {
@@ -135,6 +182,7 @@ impl Default for AppConfigData {
             tiktok_provider: default_tiktok_provider(),
             euler_api_key: String::new(),
             last_serial_port: String::new(),
+            ui_theme: UiThemeMode::Light,
         }
     }
 }

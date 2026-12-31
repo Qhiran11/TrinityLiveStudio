@@ -9,18 +9,16 @@ use crate::bridge::{LogLevel, UiCommand};
 use crate::state::AppState;
 use crate::theme::{
     danger_button, paint_top_metallic_lip, primary_button, show_kpi_surface, subtle_button,
-    surface_card, terminal_frame, BRAND_GOLD, BRAND_GOLD_LIGHT, BRAND_ROSE, LOG_COMMENT,
-    LOG_FOLLOW, LOG_GIFT, LOG_LIKE, LOG_SHARE, STATUS_ERR, STATUS_OK, STATUS_WARN, TEXT_MUTED,
-    TEXT_PRIMARY, TEXT_SECONDARY,
+    surface_card, terminal_frame, ThemePalette,
 };
 
-pub fn show(ui: &mut egui::Ui, state: &mut AppState) {
+pub fn show(ui: &mut egui::Ui, state: &mut AppState, pal: &ThemePalette) {
     // 1. Bar Aksi Streamer Tunggal yang Rapi
-    let bar_resp = surface_card().show(ui, |ui| {
+    let bar_resp = surface_card(pal).show(ui, |ui| {
         ui.horizontal(|ui| {
             ui.label(
                 RichText::new("Akun TikTok LIVE:")
-                    .color(BRAND_GOLD_LIGHT)
+                    .color(pal.brand_gold_text)
                     .strong(),
             );
             let input_w = (ui.available_width() - 330.0).max(160.0);
@@ -31,7 +29,7 @@ pub fn show(ui: &mut egui::Ui, state: &mut AppState) {
             );
 
             if ui
-                .add_sized([86.0, 30.0], subtle_button("+ Simpan"))
+                .add_sized([86.0, 30.0], subtle_button(pal, "+ Simpan"))
                 .clicked()
             {
                 let raw = state.username_input.clone();
@@ -50,7 +48,7 @@ pub fn show(ui: &mut egui::Ui, state: &mut AppState) {
             }
 
             if ui
-                .add_sized([84.0, 30.0], subtle_button("Cek LIVE"))
+                .add_sized([84.0, 30.0], subtle_button(pal, "Cek LIVE"))
                 .clicked()
             {
                 match extract_username(&state.username_input) {
@@ -66,13 +64,13 @@ pub fn show(ui: &mut egui::Ui, state: &mut AppState) {
 
             if state.live_running {
                 if ui
-                    .add_sized([118.0, 30.0], danger_button("■ Berhenti"))
+                    .add_sized([118.0, 30.0], danger_button("Berhenti"))
                     .clicked()
                 {
                     state.bridge.send(UiCommand::StopLiveMonitor);
                 }
             } else if ui
-                .add_sized([118.0, 30.0], primary_button("▶ Mulai LIVE"))
+                .add_sized([118.0, 30.0], primary_button(pal, "Mulai LIVE"))
                 .clicked()
             {
                 match extract_username(&state.username_input) {
@@ -89,7 +87,7 @@ pub fn show(ui: &mut egui::Ui, state: &mut AppState) {
             }
         });
     });
-    paint_top_metallic_lip(ui, bar_resp.response.rect, 10.0_f32);
+    paint_top_metallic_lip(ui, pal, bar_resp.response.rect, 10.0_f32);
 
     ui.add_space(6.0);
 
@@ -115,14 +113,14 @@ pub fn show(ui: &mut egui::Ui, state: &mut AppState) {
         ActiveTransport::None => "Belum Terhubung".to_string(),
     };
     let transport_color = if active_route == ActiveTransport::None {
-        TEXT_MUTED
+        pal.text_muted
     } else {
-        STATUS_OK
+        pal.status_ok
     };
     let live_color = if state.live_running {
-        BRAND_ROSE
+        pal.brand_rose
     } else {
-        TEXT_SECONDARY
+        pal.text_secondary
     };
     let total_events =
         state.total_comments + state.total_likes + state.total_gifts + state.total_follows_shares;
@@ -130,6 +128,7 @@ pub fn show(ui: &mut egui::Ui, state: &mut AppState) {
     ui.columns(4, |cols| {
         kpi_card(
             &mut cols[0],
+            pal,
             "STATUS SIARAN",
             &state.live_status_label,
             live_color,
@@ -139,6 +138,7 @@ pub fn show(ui: &mut egui::Ui, state: &mut AppState) {
         );
         kpi_card(
             &mut cols[1],
+            pal,
             "TRANSPORT ESP32",
             &transport_detail,
             transport_color,
@@ -149,9 +149,10 @@ pub fn show(ui: &mut egui::Ui, state: &mut AppState) {
         );
         kpi_card(
             &mut cols[2],
+            pal,
             "INTERAKSI MASUK",
             &total_events.to_string(),
-            BRAND_GOLD,
+            pal.brand_gold_text,
             format!(
                 "Gift {} · Like {} · Chat {}",
                 state.total_gifts, state.total_likes, state.total_comments
@@ -159,9 +160,10 @@ pub fn show(ui: &mut egui::Ui, state: &mut AppState) {
         );
         kpi_card(
             &mut cols[3],
+            pal,
             "TERKIRIM KE RIG",
             &state.rate_limiter_stats.forwarded.to_string(),
-            STATUS_OK,
+            pal.status_ok,
             format!(
                 "Disaring anti-spam: {}",
                 state.rate_limiter_stats.suppressed
@@ -181,11 +183,11 @@ pub fn show(ui: &mut egui::Ui, state: &mut AppState) {
                 ScrollArea::vertical()
                     .id_salt("home_left_scroll")
                     .show(ui, |ui| {
-                        show_streamer_db_card(ui, state);
+                        show_streamer_db_card(ui, state, pal);
                         ui.add_space(6.0);
-                        show_quick_esp32_card(ui, state);
+                        show_quick_esp32_card(ui, state, pal);
                         ui.add_space(6.0);
-                        show_event_filter_card(ui, state);
+                        show_event_filter_card(ui, state, pal);
                     });
             },
         );
@@ -196,33 +198,45 @@ pub fn show(ui: &mut egui::Ui, state: &mut AppState) {
             egui::vec2(ui.available_width(), avail_h),
             egui::Layout::top_down(egui::Align::LEFT),
             |ui| {
-                show_activity_console(ui, state);
+                show_activity_console(ui, state, pal);
             },
         );
     });
 }
 
-fn kpi_card(ui: &mut egui::Ui, label: &str, value: &str, value_color: Color32, sub: String) {
-    show_kpi_surface(ui, value_color, |ui| {
+fn kpi_card(
+    ui: &mut egui::Ui,
+    pal: &ThemePalette,
+    label: &str,
+    value: &str,
+    value_color: Color32,
+    sub: String,
+) {
+    show_kpi_surface(ui, pal, value_color, |ui| {
         ui.add_space(2.0);
-        ui.label(RichText::new(label).size(10.0).color(TEXT_MUTED).strong());
+        ui.label(
+            RichText::new(label)
+                .size(10.0)
+                .color(pal.text_muted)
+                .strong(),
+        );
         ui.add_space(2.0);
-        ui.label(RichText::new(value).size(16.0).color(value_color).strong());
-        ui.label(RichText::new(sub).size(10.5).color(TEXT_SECONDARY));
+        ui.label(RichText::new(value).size(15.5).color(value_color).strong());
+        ui.label(RichText::new(sub).size(10.5).color(pal.text_secondary));
     });
 }
 
-fn show_streamer_db_card(ui: &mut egui::Ui, state: &mut AppState) {
-    surface_card().show(ui, |ui| {
+fn show_streamer_db_card(ui: &mut egui::Ui, state: &mut AppState, pal: &ThemePalette) {
+    surface_card(pal).show(ui, |ui| {
         ui.set_min_width(ui.available_width());
         ui.horizontal(|ui| {
             ui.label(
                 RichText::new("Akun Streamer (DB)")
                     .strong()
-                    .color(TEXT_PRIMARY),
+                    .color(pal.text_primary),
             );
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add(subtle_button("Scan LIVE")).clicked() {
+                if ui.add(subtle_button(pal, "Scan LIVE")).clicked() {
                     let targets: Vec<String> = state
                         .streamers
                         .iter()
@@ -254,7 +268,7 @@ fn show_streamer_db_card(ui: &mut egui::Ui, state: &mut AppState) {
                     "Belum ada akun tersimpan. Masukkan @username di atas lalu klik + Simpan.",
                 )
                 .size(11.5)
-                .color(TEXT_MUTED),
+                .color(pal.text_muted),
             );
         } else {
             let mut action_select: Option<String> = None;
@@ -265,9 +279,9 @@ fn show_streamer_db_card(ui: &mut egui::Ui, state: &mut AppState) {
                 ui.horizontal(|ui| {
                     let star = if rec.is_default { "★" } else { "☆" };
                     let star_color = if rec.is_default {
-                        STATUS_WARN
+                        pal.status_warn
                     } else {
-                        TEXT_MUTED
+                        pal.text_muted
                     };
                     if ui
                         .button(RichText::new(star).color(star_color))
@@ -291,7 +305,7 @@ fn show_streamer_db_card(ui: &mut egui::Ui, state: &mut AppState) {
 
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui
-                            .small_button(RichText::new("✕").color(TEXT_MUTED))
+                            .small_button(RichText::new("×").color(pal.text_muted))
                             .on_hover_text("Hapus dari DB")
                             .clicked()
                         {
@@ -316,18 +330,22 @@ fn show_streamer_db_card(ui: &mut egui::Ui, state: &mut AppState) {
     });
 }
 
-fn show_quick_esp32_card(ui: &mut egui::Ui, state: &mut AppState) {
-    surface_card().show(ui, |ui| {
+fn show_quick_esp32_card(ui: &mut egui::Ui, state: &mut AppState, pal: &ThemePalette) {
+    surface_card(pal).show(ui, |ui| {
         ui.set_min_width(ui.available_width());
-        ui.label(RichText::new("Koneksi Cepat ESP32").strong().color(TEXT_PRIMARY));
+        ui.label(
+            RichText::new("Koneksi Cepat ESP32")
+                .strong()
+                .color(pal.text_primary),
+        );
         ui.add_space(4.0);
 
         ui.horizontal(|ui| {
             if state.is_usb_connected() {
-                if ui.add(subtle_button("Putuskan USB")).clicked() {
+                if ui.add(subtle_button(pal, "Putuskan USB")).clicked() {
                     state.bridge.send(UiCommand::DisconnectUsb);
                 }
-            } else if ui.add(subtle_button("Hubungkan USB")).clicked() {
+            } else if ui.add(subtle_button(pal, "Hubungkan USB")).clicked() {
                 let port = if !state.selected_usb_port.is_empty() {
                     state.selected_usb_port.clone()
                 } else {
@@ -351,10 +369,10 @@ fn show_quick_esp32_card(ui: &mut egui::Ui, state: &mut AppState) {
             }
 
             if state.is_wifi_connected() {
-                if ui.add(subtle_button("Putuskan Wi-Fi")).clicked() {
+                if ui.add(subtle_button(pal, "Putuskan Wi-Fi")).clicked() {
                     state.bridge.send(UiCommand::DisconnectWifi);
                 }
-            } else if ui.add(subtle_button("Cari Wi-Fi")).clicked() {
+            } else if ui.add(subtle_button(pal, "Cari Wi-Fi")).clicked() {
                 state.bridge.send(UiCommand::DiscoverAndConnectWifi);
             }
         });
@@ -365,7 +383,7 @@ fn show_quick_esp32_card(ui: &mut egui::Ui, state: &mut AppState) {
                 egui::TextEdit::singleline(&mut state.manual_ip_input)
                     .hint_text("IP Manual (mis. 192.168.1.50)"),
             );
-            if ui.add(subtle_button("IP TCP")).clicked() {
+            if ui.add(subtle_button(pal, "IP TCP")).clicked() {
                 let ip = state.manual_ip_input.trim().to_string();
                 if ip.is_empty() {
                     state.push_toast(true, "Masukkan alamat IP ESP32 terlebih dahulu.");
@@ -382,7 +400,10 @@ fn show_quick_esp32_card(ui: &mut egui::Ui, state: &mut AppState) {
 
         ui.add_space(4.0);
         if ui
-            .add_sized([ui.available_width(), 30.0], danger_button("■ STOP DARURAT SEMUA RELAY"))
+            .add_sized(
+                [ui.available_width(), 30.0],
+                danger_button("STOP DARURAT SEMUA RELAY"),
+            )
             .clicked()
         {
             state.bridge.send(UiCommand::StopAllRelays);
@@ -390,13 +411,13 @@ fn show_quick_esp32_card(ui: &mut egui::Ui, state: &mut AppState) {
     });
 }
 
-fn show_event_filter_card(ui: &mut egui::Ui, state: &mut AppState) {
-    surface_card().show(ui, |ui| {
+fn show_event_filter_card(ui: &mut egui::Ui, state: &mut AppState, pal: &ThemePalette) {
+    surface_card(pal).show(ui, |ui| {
         ui.set_min_width(ui.available_width());
         ui.label(
             RichText::new("Filter Event Aktif")
                 .strong()
-                .color(TEXT_PRIMARY),
+                .color(pal.text_primary),
         );
         ui.add_space(3.0);
 
@@ -437,21 +458,21 @@ fn show_event_filter_card(ui: &mut egui::Ui, state: &mut AppState) {
                     .count()
             ))
             .size(11.0)
-            .color(TEXT_MUTED),
+            .color(pal.text_muted),
         );
     });
 }
 
-fn show_activity_console(ui: &mut egui::Ui, state: &mut AppState) {
-    surface_card().show(ui, |ui| {
+fn show_activity_console(ui: &mut egui::Ui, state: &mut AppState, pal: &ThemePalette) {
+    surface_card(pal).show(ui, |ui| {
         ui.horizontal(|ui| {
             ui.label(
                 RichText::new("Aktivitas LIVE & Log Real-Time")
                     .strong()
-                    .color(TEXT_PRIMARY),
+                    .color(pal.text_primary),
             );
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add(subtle_button("Bersihkan")).clicked() {
+                if ui.add(subtle_button(pal, "Bersihkan")).clicked() {
                     state.activity_logs.clear();
                 }
                 ui.checkbox(&mut state.log_auto_scroll, "Auto-scroll");
@@ -460,7 +481,7 @@ fn show_activity_console(ui: &mut egui::Ui, state: &mut AppState) {
 
         ui.add_space(4.0);
         let term_h = (ui.available_height() - 4.0).max(180.0);
-        terminal_frame().show(ui, |ui| {
+        terminal_frame(pal).show(ui, |ui| {
             ui.set_min_size(egui::vec2(ui.available_width(), term_h));
             let row_height = 18.0;
             let total_rows = state.activity_logs.len();
@@ -470,14 +491,14 @@ fn show_activity_console(ui: &mut egui::Ui, state: &mut AppState) {
                 .show_rows(ui, row_height, total_rows, |ui, range| {
                     for idx in range {
                         if let Some(entry) = state.activity_logs.get(idx) {
-                            let color = log_level_color(entry.level);
+                            let color = log_level_color(entry.level, pal);
                             ui.horizontal(|ui| {
                                 ui.spacing_mut().item_spacing.x = 6.0;
                                 ui.label(
                                     RichText::new(&entry.timestamp)
                                         .monospace()
                                         .size(11.5)
-                                        .color(TEXT_MUTED),
+                                        .color(pal.terminal_muted),
                                 );
                                 ui.label(
                                     RichText::new(format!("[{:>6}]", entry.tag))
@@ -490,7 +511,7 @@ fn show_activity_console(ui: &mut egui::Ui, state: &mut AppState) {
                                     RichText::new(&entry.message)
                                         .monospace()
                                         .size(11.5)
-                                        .color(TEXT_PRIMARY),
+                                        .color(pal.terminal_text),
                                 );
                             });
                         }
@@ -500,17 +521,17 @@ fn show_activity_console(ui: &mut egui::Ui, state: &mut AppState) {
     });
 }
 
-const fn log_level_color(level: LogLevel) -> Color32 {
+const fn log_level_color(level: LogLevel, pal: &ThemePalette) -> Color32 {
     match level {
-        LogLevel::Info => TEXT_SECONDARY,
-        LogLevel::Success => STATUS_OK,
-        LogLevel::Warn => STATUS_WARN,
-        LogLevel::Error => STATUS_ERR,
-        LogLevel::Like => LOG_LIKE,
-        LogLevel::Gift => LOG_GIFT,
-        LogLevel::Follow => LOG_FOLLOW,
-        LogLevel::Share => LOG_SHARE,
-        LogLevel::Comment => LOG_COMMENT,
-        LogLevel::Esp32 => BRAND_GOLD,
+        LogLevel::Info => Color32::from_rgb(0xC2, 0xB8, 0xA8),
+        LogLevel::Success => Color32::from_rgb(0x34, 0xD3, 0x99),
+        LogLevel::Warn => Color32::from_rgb(0xF5, 0xC1, 0x56),
+        LogLevel::Error => Color32::from_rgb(0xF8, 0x71, 0x71),
+        LogLevel::Like => pal.log_like,
+        LogLevel::Gift => pal.log_gift,
+        LogLevel::Follow => pal.log_follow,
+        LogLevel::Share => pal.log_share,
+        LogLevel::Comment => pal.log_comment,
+        LogLevel::Esp32 => pal.log_esp32,
     }
 }
