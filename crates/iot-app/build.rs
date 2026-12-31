@@ -14,7 +14,7 @@ fn main() {
             res.set("ProductName", "Trinity Live Studio (Engineered by QHIRAN)");
             res.set(
                 "FileDescription",
-                "Trinity Live Studio - Live Interactive Studio (Trinity Entertainment Agency Edition)",
+                "Trinity Live Studio - Live Interactive Studio (Trinity Rise Agency Edition)",
             );
             res.set("CompanyName", "QHIRAN Studio");
             res.set(
@@ -25,7 +25,7 @@ fn main() {
             res.set("InternalName", "trinity-live-studio");
             res.set(
                 "Comments",
-                "Original Creator & Lead Architect: Muh. Qhiran. N (QHIRAN Studio) | Custom Branded Build for Trinity Entertainment Agency",
+                "Original Creator & Lead Architect: Muh. Qhiran. N (QHIRAN Studio) | Custom Branded Build for Trinity Rise Agency",
             );
 
             if let Err(err) = res.compile() {

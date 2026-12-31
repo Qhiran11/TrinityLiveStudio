@@ -10,7 +10,7 @@ use iot_esp32::LineEnding;
 use crate::bridge::UiCommand;
 use crate::state::AppState;
 use crate::theme::{
-    danger_button, primary_button, subtle_button, surface_card, terminal_frame, BRAND_CYAN,
+    danger_button, primary_button, subtle_button, surface_card, terminal_frame, BRAND_GOLD,
     STATUS_ERR, STATUS_OK, STATUS_WARN, TEXT_MUTED, TEXT_PRIMARY, TEXT_SECONDARY,
 };
 
@@ -322,7 +322,7 @@ fn show_serial_monitor_card(ui: &mut egui::Ui, state: &mut AppState) {
                             let dir_color = if line.is_error {
                                 STATUS_ERR
                             } else if line.direction == "TX" {
-                                BRAND_CYAN
+                                BRAND_GOLD
                             } else {
                                 STATUS_OK
                             };

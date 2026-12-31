@@ -25,25 +25,31 @@ Sesuai mandat untuk memprioritaskan **kinerja efisien, ringan, cepat, sekaligus 
 
 ---
 
-## 3. Palet Warna — "Obsidian Studio Minimal"
+## 3. Palet Warna & Tekstur — "Obsidian Velvet & Champagne Gold"
+
+Diselaraskan penuh dengan identitas logo resmi klien (**Trinity Rise Agency**) berbahan emas sampanye metalik:
 
 | Token | Hex | Kegunaan |
 |---|---|---|
-| `bg_canvas` | `#0B0F17` | Latar belakang utama window & splash screen |
-| `bg_sidebar` | `#0F141F` | Panel navigasi kiri & panel inspektor |
-| `bg_surface` | `#131A27` | Kartu konten utama (flat, minimal) |
-| `bg_elevated` | `#1A2334` | Hover item, dropdown, input aktif |
-| `bg_terminal` | `#080B12` | Area console log aktivitas & Serial Monitor |
-| `border_subtle` | `#1F293B` | Garis pemisah tipis `1 px` |
-| `border_focus` | `#334461` | Border input saat fokus |
-| `text_primary` | `#F1F5F9` | Teks utama & judul |
-| `text_secondary` | `#94A3B8` | Subjudul & metadata |
-| `text_muted` | `#64748B` | Label kecil, timestamp, kredit halus |
-| `brand_cyan` | `#00E5D4` | Aksen primer identitas Trinity (aktif, koneksi sehat, highlight halus) |
-| `brand_coral` | `#FF2A6D` | Aksen sekunder (LIVE indicator, Gift/Kombo badge) |
-| `status_ok` | `#10B981` | Status tersambung / valid |
-| `status_warn` | `#F59E0B` | Status menghubungkan / peringatan |
-| `status_err` | `#EF4444` | Status terputus / Stop Darurat |
+| `bg_canvas` | `#0D0C0A` | Latar belakang utama window & splash screen (+ tekstur mikro-grain karbon brushed 128×128 GPU-tiled) |
+| `bg_sidebar` | `#12100E` | Panel navigasi kiri & top header bertekstur satin arang hangat |
+| `bg_surface` | `#181512` | Kartu konten utama (elevasi bayangan lembut + kilau tepi atas logam `1 px`) |
+| `bg_surface_hi` | `#1F1B16` | Kartu ringkas transport & permukaan bertingkat |
+| `bg_elevated` | `#211D18` | Kontrol sekunder, dropdown, item daftar |
+| `bg_terminal` | `#090807` | Area console log aktivitas & Serial Monitor (obsidian pekat) |
+| `border_subtle` | `#2B251E` | Garis pemisah tipis `1 px` bernuansa perunggu-arang |
+| `border_gold_soft` | `#52442D` | Garis tepi aksen emas antik (item aktif, dialog, hover) |
+| `border_focus` | `#C9AC74` | Border input & kontrol saat fokus |
+| `text_primary` | `#F6F1E7` | Teks utama & judul (warm alabaster ivory) |
+| `text_secondary` | `#B7AD9B` | Subjudul & metadata (warm parchment taupe) |
+| `text_muted` | `#7D7466` | Label kecil, timestamp, kredit halus |
+| `brand_gold` | `#DFC388` | Aksen primer identitas Trinity Rise (tombol primer, indikator aktif, highlight) |
+| `brand_gold_light` | `#F4E2B6` | Kilau specular emas sampanye (rim tombol primer, teks aktif) |
+| `brand_gold_deep` | `#A5874F` | Emas perunggu gelap (gradasi & aksen dalam) |
+| `brand_rose` | `#E5485B` | Aksen sekunder rubi hangat (LIVE indicator, Gift/Kombo badge) |
+| `status_ok` | `#2CC28B` | Status tersambung / valid (Emerald Jade) |
+| `status_warn` | `#EAB348` | Status menghubungkan / peringatan (Amber Gold) |
+| `status_err` | `#DC4650` | Status terputus / Stop Darurat (Studio Crimson) |
 
 ---
 
@@ -103,9 +109,9 @@ Sesuai mandat untuk memprioritaskan **kinerja efisien, ringan, cepat, sekaligus 
 
 ## 6. Spesifikasi Splash Screen Baru (`assets/splash.gif`)
 
-- **Durasi & Kesan:** ~3,4 detik (minimal 1,6s agar langsung masuk aplikasi begitu backend siap — jauh lebih responsif dari versi Python yang butuh 6 detik ekstraksi PyInstaller dulu sebelum splash muncul!).
+- **Durasi & Kesan:** ~3,4 detik (minimal 1,8s agar langsung masuk aplikasi begitu backend siap — jauh lebih responsif dari versi Python yang butuh 6 detik ekstraksi PyInstaller dulu sebelum splash muncul!).
 - **Komposisi Visual:**
-  1. **0,0s – 0,8s:** Fade-in halus emblem prismatik **Trinity** di atas latar obsidian `#0B0F17` dengan cahaya studio cyan-coral lembut.
-  2. **0,8s – 1,8s:** Dua cincin denyut sinyal siaran (*broadcast pulse ring*) memancar halus dari emblem; teks **`TRINITY ENTERTAINMENT AGENCY`** muncul dengan animasi slide-up & fade-in yang presisi, disusul subjudul **`LIVE INTERACTIVE STUDIO`**.
-  3. **1,8s – 3,0s:** Progress bar ultra-tipis (tinggi 3 px, gradasi cyan → coral) melaju mulus dengan status `INITIALIZING CORE ENGINE` → `PREPARING HARDWARE BRIDGE` → `READY`.
+  1. **0,0s – 0,8s:** Fade-in halus emblem emas **Trinity Rise** (transparan tanpa kotak putih) di atas latar bertekstur *Obsidian Velvet* (`#0D0C0A`) dengan pendaran studio emas sampanye hangat dan cincin orbital tipis.
+  2. **0,8s – 1,8s:** Sapuan kilau metalik diagonal (*gold specular shimmer*) melintasi emblem disertai cincin denyut lembut; teks **`TRINITY RISE`** + **`AGENCY`** muncul dengan animasi slide-up & fade-in yang presisi, disusul garis emas halus dan subjudul **`LIVE INTERACTIVE STUDIO`**.
+  3. **1,8s – 3,1s:** Progress bar ultra-tipis (tinggi 3 px, gradasi emas perunggu → sampanye bercahaya) melaju mulus dengan status `INITIALIZING STUDIO ENGINE` → `PREPARING HARDWARE BRIDGE` → `READY FOR BROADCAST`.
   4. **Kredit Bawah:** Teks kecil dan rapi **`Engineered by QHIRAN · Rust Edition`** selalu tampil elegan di bagian footer splash.

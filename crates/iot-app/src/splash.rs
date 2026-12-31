@@ -9,7 +9,7 @@ use eframe::egui::{self, ColorImage, TextureHandle, TextureOptions};
 use image::codecs::gif::GifDecoder;
 use image::AnimationDecoder;
 
-use crate::theme::{BG_CANVAS, BRAND_CYAN, TEXT_MUTED};
+use crate::theme::{BG_CANVAS, BRAND_GOLD, TEXT_MUTED};
 
 /// Aset visual di-embed langsung ke biner agar tetap tampil walau .exe dipindahkan sendiri!
 pub const EMBEDDED_LOGO_PNG: &[u8] = include_bytes!("../../../assets/logo.png");
@@ -23,7 +23,7 @@ struct DecodedFrame {
     delay: Duration,
 }
 
-/// Pemutar animasi pembuka non-blocking untuk Trinity Entertainment Agency.
+/// Pemutar animasi pembuka non-blocking untuk Trinity Rise Agency.
 pub struct SplashPlayer {
     frames: Vec<DecodedFrame>,
     textures: Vec<Option<TextureHandle>>,
@@ -133,10 +133,10 @@ impl SplashPlayer {
                             ui.image((logo.id(), egui::vec2(140.0, 140.0)));
                             ui.add_space(14.0);
                             ui.label(
-                                egui::RichText::new("TRINITY ENTERTAINMENT AGENCY")
+                                egui::RichText::new("TRINITY RISE AGENCY")
                                     .size(20.0)
                                     .strong()
-                                    .color(BRAND_CYAN),
+                                    .color(BRAND_GOLD),
                             );
                         }
 

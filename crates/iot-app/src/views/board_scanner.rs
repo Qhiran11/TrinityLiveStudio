@@ -7,7 +7,7 @@ use eframe::egui::{self, RichText, ScrollArea};
 use crate::bridge::UiCommand;
 use crate::state::AppState;
 use crate::theme::{
-    primary_button, subtle_button, BRAND_CYAN, STATUS_OK, TEXT_MUTED, TEXT_PRIMARY, TEXT_SECONDARY,
+    primary_button, subtle_button, BRAND_GOLD, STATUS_OK, TEXT_MUTED, TEXT_PRIMARY, TEXT_SECONDARY,
 };
 
 const AUTO_SCAN_INTERVAL: Duration = Duration::from_millis(1_200);
@@ -58,7 +58,7 @@ pub fn show(ctx: &egui::Context, state: &mut AppState) {
                     for board in &state.usb_boards {
                         let is_selected = state.selected_usb_port == board.device;
                         let border = if board.is_esp32 {
-                            BRAND_CYAN
+                            BRAND_GOLD
                         } else {
                             crate::theme::BORDER_SUBTLE
                         };

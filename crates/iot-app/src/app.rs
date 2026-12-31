@@ -18,9 +18,11 @@ use crate::state::{
     SimulatorState,
 };
 use crate::theme::{
-    apply_obsidian_theme, danger_button, status_pill, BG_CANVAS, BG_ELEVATED, BG_SIDEBAR,
-    BORDER_SUBTLE, BRAND_CORAL, BRAND_CYAN, CLIENT_BRAND_NAME, CLIENT_BRAND_SUB, CREATOR_CREDIT,
-    STATUS_ERR, STATUS_OK, TEXT_MUTED, TEXT_PRIMARY, TEXT_SECONDARY,
+    apply_obsidian_theme, create_studio_grain_texture, danger_button, gold_divider,
+    paint_studio_backdrop, paint_top_metallic_lip, status_pill, BG_CANVAS, BG_SIDEBAR,
+    BG_SURFACE_HI, BORDER_GOLD_SOFT, BORDER_SUBTLE, BRAND_GOLD, BRAND_GOLD_LIGHT, BRAND_ROSE,
+    CLIENT_BRAND_NAME, CLIENT_BRAND_SUB, CREATOR_CREDIT, STATUS_ERR, STATUS_OK, TEXT_MUTED,
+    TEXT_PRIMARY, TEXT_SECONDARY,
 };
 use crate::views;
 
@@ -30,6 +32,7 @@ pub struct TrinityStudioApp {
     state: AppState,
     splash: SplashPlayer,
     logo_texture: Option<TextureHandle>,
+    grain_texture: TextureHandle,
 }
 
 impl TrinityStudioApp {
@@ -157,11 +160,13 @@ impl TrinityStudioApp {
         let external_splash = external_asset_override("splash.gif");
         let splash = SplashPlayer::load(external_splash.as_deref());
         let logo_texture = load_logo_texture(&cc.egui_ctx);
+        let grain_texture = create_studio_grain_texture(&cc.egui_ctx);
 
         Ok(Self {
             state,
             splash,
             logo_texture,
+            grain_texture,
         })
     }
 
@@ -343,65 +348,96 @@ impl TrinityStudioApp {
                     .inner_margin(Margin::symmetric(14, 16)),
             )
             .show(ctx, |ui| {
-                // Brand Header Klien: Trinity Entertainment Agency
+                let panel_rect = ui.max_rect().expand2(egui::vec2(14.0_f32, 16.0_f32));
+                paint_studio_backdrop(
+                    ui,
+                    Some(&self.grain_texture),
+                    panel_rect,
+                    Some(egui::pos2(
+                        panel_rect.left() + 42.0_f32,
+                        panel_rect.top() + 36.0_f32,
+                    )),
+                );
+
+                // Brand Header Klien: Trinity Rise Agency (Emblem + Native Crisp Typography)
                 ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 10.0;
                     if let Some(logo) = &self.logo_texture {
-                        ui.image((logo.id(), egui::vec2(36.0, 36.0)));
+                        let resp = ui.image((logo.id(), egui::vec2(40.0, 40.0)));
+                        // Bingkai pendaran emas halus di sekeliling ikon brand
+                        ui.painter().rect_stroke(
+                            resp.rect.expand(1.0_f32),
+                            egui::CornerRadius::same(9),
+                            Stroke::new(
+                                1.0_f32,
+                                Color32::from_rgba_unmultiplied(0xDF, 0xC3, 0x88, 70),
+                            ),
+                            egui::StrokeKind::Outside,
+                        );
                     }
                     ui.vertical(|ui| {
-                        ui.spacing_mut().item_spacing.y = 1.0;
+                        ui.spacing_mut().item_spacing.y = 1.5;
                         ui.label(
                             RichText::new(CLIENT_BRAND_NAME)
-                                .size(15.5)
+                                .size(14.5)
                                 .strong()
                                 .color(TEXT_PRIMARY),
                         );
                         ui.label(
                             RichText::new(CLIENT_BRAND_SUB)
-                                .size(9.0)
+                                .size(9.5)
                                 .strong()
-                                .color(BRAND_CYAN),
+                                .color(BRAND_GOLD),
                         );
                     });
                 });
 
-                ui.add_space(14.0);
-                ui.separator();
-                ui.add_space(8.0);
+                ui.add_space(12.0);
+                gold_divider(ui);
+                ui.add_space(10.0);
 
-                // 4 Item Navigasi Utama dengan Indikator Vertikal Cyan
+                // 4 Item Navigasi Utama dengan Indikator Pil Emas Sampanye
                 for page in NavPage::ALL {
                     let is_active = self.state.current_page == page;
                     let bg = if is_active {
-                        BG_ELEVATED
+                        Color32::from_rgba_unmultiplied(0xDF, 0xC3, 0x88, 22)
                     } else {
                         Color32::TRANSPARENT
                     };
                     let txt_col = if is_active {
-                        TEXT_PRIMARY
+                        BRAND_GOLD_LIGHT
                     } else {
                         TEXT_SECONDARY
                     };
-                    let indicator = if is_active { "▌" } else { " " };
 
                     let btn = egui::Button::new(
-                        RichText::new(format!("{indicator}  {}", page.title()))
+                        RichText::new(format!("   {}", page.title()))
                             .size(13.0)
                             .strong()
                             .color(txt_col),
                     )
                     .fill(bg)
                     .stroke(if is_active {
-                        Stroke::new(1.0_f32, BORDER_SUBTLE)
+                        Stroke::new(1.0_f32, BORDER_GOLD_SOFT)
                     } else {
                         Stroke::NONE
                     })
-                    .corner_radius(egui::CornerRadius::same(6));
+                    .corner_radius(egui::CornerRadius::same(7));
 
-                    if ui.add_sized([ui.available_width(), 34.0], btn).clicked() {
+                    let resp = ui.add_sized([ui.available_width(), 34.0], btn);
+                    if is_active {
+                        let r = resp.rect;
+                        let pill = egui::Rect::from_min_size(
+                            egui::pos2(r.left() + 4.0_f32, r.top() + 7.0_f32),
+                            egui::vec2(3.0_f32, r.height() - 14.0_f32),
+                        );
+                        ui.painter()
+                            .rect_filled(pill, egui::CornerRadius::same(2), BRAND_GOLD);
+                    }
+                    if resp.clicked() {
                         self.state.current_page = page;
                     }
-                    ui.add_space(2.0);
+                    ui.add_space(3.0);
                 }
 
                 // Footer Sidebar: Status Transport ESP32 + Kredit Halus QHIRAN
@@ -424,10 +460,10 @@ impl TrinityStudioApp {
                     }
 
                     ui.add_space(8.0);
-                    ui.separator();
+                    gold_divider(ui);
                     ui.add_space(8.0);
 
-                    // Kartu Ringkas Transport ESP32
+                    // Kartu Ringkas Transport ESP32 bertekstur karbon hangat
                     let active = self.state.active_transport();
                     let usb_ok = self.state.is_usb_connected();
                     let wifi_ok = self.state.is_wifi_connected();
@@ -447,10 +483,10 @@ impl TrinityStudioApp {
                         .and_then(|s| s.wifi.ip.clone())
                         .unwrap_or_else(|| "Standby".to_string());
 
-                    egui::Frame::new()
-                        .fill(BG_ELEVATED)
+                    let card_resp = egui::Frame::new()
+                        .fill(BG_SURFACE_HI)
                         .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
-                        .corner_radius(egui::CornerRadius::same(6))
+                        .corner_radius(egui::CornerRadius::same(8))
                         .inner_margin(Margin::same(10))
                         .show(ui, |ui| {
                             ui.set_min_width(ui.available_width());
@@ -458,7 +494,7 @@ impl TrinityStudioApp {
                                 RichText::new("TRANSPORT ESP32")
                                     .size(9.5)
                                     .strong()
-                                    .color(TEXT_MUTED),
+                                    .color(BRAND_GOLD),
                             );
                             ui.add_space(4.0);
                             ui.horizontal(|ui| {
@@ -484,10 +520,11 @@ impl TrinityStudioApp {
                                     .color(if active == ActiveTransport::None {
                                         TEXT_MUTED
                                     } else {
-                                        BRAND_CYAN
+                                        BRAND_GOLD_LIGHT
                                     }),
                             );
                         });
+                    paint_top_metallic_lip(ui, card_resp.response.rect, 8.0_f32);
                 });
             });
     }
@@ -496,11 +533,14 @@ impl TrinityStudioApp {
         egui::TopBottomPanel::top("trinity_top_header")
             .frame(
                 egui::Frame::new()
-                    .fill(BG_CANVAS)
+                    .fill(BG_SIDEBAR)
                     .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
                     .inner_margin(Margin::symmetric(16, 10)),
             )
             .show(ctx, |ui| {
+                let hdr_rect = ui.max_rect().expand2(egui::vec2(16.0_f32, 10.0_f32));
+                paint_studio_backdrop(ui, Some(&self.grain_texture), hdr_rect, None);
+
                 ui.horizontal(|ui| {
                     ui.vertical(|ui| {
                         ui.spacing_mut().item_spacing.y = 1.0;
@@ -533,7 +573,7 @@ impl TrinityStudioApp {
 
                         if self.state.live_running {
                             ui.add_space(4.0);
-                            status_pill(ui, "LIVE AKTIF", BRAND_CORAL);
+                            status_pill(ui, "LIVE AKTIF", BRAND_ROSE);
                         }
                     });
                 });
@@ -599,6 +639,16 @@ impl eframe::App for TrinityStudioApp {
                     .inner_margin(Margin::same(14)),
             )
             .show(ctx, |ui| {
+                let bg_rect = ui.max_rect().expand(14.0_f32);
+                paint_studio_backdrop(
+                    ui,
+                    Some(&self.grain_texture),
+                    bg_rect,
+                    Some(egui::pos2(
+                        bg_rect.left() + 180.0_f32,
+                        bg_rect.top() + 10.0_f32,
+                    )),
+                );
                 self.show_toast_banner(ui);
 
                 match self.state.current_page {

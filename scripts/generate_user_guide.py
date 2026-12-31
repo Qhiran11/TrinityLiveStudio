@@ -1,6 +1,6 @@
 """
 Generator Panduan Pengguna Resmi (Client-Facing User Guide Book .docx)
-untuk Trinity Live Studio — Edisi Trinity Entertainment Agency.
+untuk Trinity Live Studio — Edisi Trinity Rise Agency.
 
 CATATAN PENTING PEMELIHARAAN:
 - Dokumen ini ditujukan 100% untuk KLIEN & OPERATOR STUDIO.
@@ -23,26 +23,26 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 LOGO_PATH = ROOT_DIR / "assets" / "logo.png"
 OUTPUT_PATH = ROOT_DIR / "docs" / "client" / "Trinity_Live_Studio_User_Guide.docx"
 
-# Palet Warna Profesional (Obsidian Studio Print & Digital Edition)
-HEX_OBSIDIAN = "0F172A"
-HEX_SLATE_DARK = "1E293B"
-HEX_SLATE_MUTED = "64748B"
-HEX_CYAN = "009E9A"
-HEX_CYAN_LIGHT = "ECFEFF"
-HEX_CYAN_BORDER = "06B6D4"
-HEX_MAGENTA = "E11D48"
-HEX_ROSE_LIGHT = "FFF1F2"
+# Palet Warna Profesional (Obsidian Velvet & Champagne Gold Print & Digital Edition)
+HEX_OBSIDIAN = "12100E"
+HEX_SLATE_DARK = "1E1A15"
+HEX_SLATE_MUTED = "6E6558"
+HEX_CYAN = "A5874F"
+HEX_CYAN_LIGHT = "FBF7EE"
+HEX_CYAN_BORDER = "C9AC74"
+HEX_MAGENTA = "C93844"
+HEX_ROSE_LIGHT = "FDF2F3"
 HEX_AMBER = "B45309"
 HEX_AMBER_LIGHT = "FFFBEB"
-HEX_ROW_ALT = "F8FAFC"
-HEX_BORDER_SOFT = "CBD5E1"
-HEX_CARD_BG = "F1F5F9"
+HEX_ROW_ALT = "FAF8F4"
+HEX_BORDER_SOFT = "DDD5C7"
+HEX_CARD_BG = "F5F1EA"
 
-RGB_OBSIDIAN = RGBColor(0x0F, 0x17, 0x2A)
-RGB_BODY = RGBColor(0x1E, 0x29, 0x3B)
-RGB_MUTED = RGBColor(0x64, 0x74, 0x8B)
-RGB_CYAN = RGBColor(0x00, 0x8E, 0x8A)
-RGB_MAGENTA = RGBColor(0xE1, 0x1D, 0x48)
+RGB_OBSIDIAN = RGBColor(0x12, 0x10, 0x0E)
+RGB_BODY = RGBColor(0x26, 0x22, 0x1C)
+RGB_MUTED = RGBColor(0x6E, 0x65, 0x58)
+RGB_CYAN = RGBColor(0x96, 0x77, 0x3E)
+RGB_MAGENTA = RGBColor(0xC9, 0x38, 0x44)
 RGB_AMBER = RGBColor(0xB4, 0x53, 0x09)
 RGB_WHITE = RGBColor(0xFF, 0xFF, 0xFF)
 
@@ -357,7 +357,7 @@ def build_cover_page(doc: Document):
     bp = bcell.paragraphs[0]
     bp.alignment = WD_ALIGN_PARAGRAPH.CENTER
     bp.paragraph_format.space_after = Pt(0)
-    br = bp.add_run("TRINITY ENTERTAINMENT AGENCY  ·  LIVE INTERACTIVE STUDIO")
+    br = bp.add_run("TRINITY RISE AGENCY  ·  LIVE INTERACTIVE STUDIO")
     br.font.name = FONT_PRIMARY
     br.font.size = Pt(9.5)
     br.font.bold = True
@@ -409,7 +409,7 @@ def build_cover_page(doc: Document):
     meta_tbl.autofit = False
     set_table_borders(meta_tbl, color=HEX_BORDER_SOFT, sz=4)
     meta_rows = [
-        ("Edisi Klien", "Trinity Entertainment Agency"),
+        ("Edisi Klien", "Trinity Rise Agency"),
         ("Versi Aplikasi", "Trinity Live Studio v3.0.0 (Rilis Resmi)"),
         ("Versi Panduan", "Edisi 2.0 — Rilis Final Studio"),
         ("Target Pembaca", "Operator Studio, Host / Crew LIVE, dan Teknisi Perangkat Rig"),
@@ -442,7 +442,7 @@ def build_cover_page(doc: Document):
     foot_space = doc.add_paragraph()
     foot_space.paragraph_format.space_before = Pt(70)
     foot_space.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    rf1 = foot_space.add_run("Disiapkan khusus untuk operasional Trinity Entertainment Agency\n")
+    rf1 = foot_space.add_run("Disiapkan khusus untuk operasional Trinity Rise Agency\n")
     rf1.font.name = FONT_PRIMARY
     rf1.font.size = Pt(9)
     rf1.font.color.rgb = RGB_MUTED
@@ -477,7 +477,7 @@ def setup_headers_and_footers(doc: Document):
     fp = footer.paragraphs[0]
     fp.alignment = WD_ALIGN_PARAGRAPH.LEFT
     fp.paragraph_format.space_before = Pt(4)
-    fr_left = fp.add_run("Trinity Entertainment Agency  |  Powered by QHIRAN Studio\t\tHalaman ")
+    fr_left = fp.add_run("Trinity Rise Agency  |  Powered by QHIRAN Studio\t\tHalaman ")
     fr_left.font.name = FONT_PRIMARY
     fr_left.font.size = Pt(8.5)
     fr_left.font.color.rgb = RGB_MUTED
@@ -506,7 +506,7 @@ def build_document():
     add_body(
         doc,
         "Buku panduan ini disusun untuk membantu tim produksi dan operator studio "
-        "Trinity Entertainment Agency mengoperasikan aplikasi Trinity Live Studio secara tepat, "
+        "Trinity Rise Agency mengoperasikan aplikasi Trinity Live Studio secara tepat, "
         "aman, dan stabil selama siaran langsung TikTok LIVE. Seluruh penjelasan difokuskan pada "
         "penggunaan fitur aplikasi, pemilihan mode koneksi perangkat, pengaturan perangkat "
         "interaktif (valve, lampu, kipas, mesin gelembung, sprayer), hingga penanganan kendala "
@@ -608,7 +608,7 @@ def build_document():
     add_bullet(
         doc,
         "Indikator Status & Layar Pembuka Cepat: ",
-        "Saat aplikasi dibuka, tampil animasi pembuka resmi Trinity Entertainment Agency (Anda dapat "
+        "Saat aplikasi dibuka, tampil animasi pembuka resmi Trinity Rise Agency (Anda dapat "
         "mengklik layar atau menekan Esc untuk langsung masuk). Di bagian atas layar kerja selalu "
         "tampil indikator status koneksi perangkat (USB Direct / Wi-Fi / Offline) dan indikator LIVE Aktif.",
     )
@@ -1149,7 +1149,7 @@ def build_document():
     add_body(
         doc,
         "Buka jendela Tentang & Keaslian Aplikasi dari halaman Pengaturan untuk melihat versi "
-        "aplikasi, informasi edisi klien Trinity Entertainment Agency, lisensi resmi QHIRAN Studio, "
+        "aplikasi, informasi edisi klien Trinity Rise Agency, lisensi resmi QHIRAN Studio, "
         "serta status pemeriksaan keaslian berkas aplikasi:",
     )
     add_styled_table(
@@ -1259,7 +1259,7 @@ def build_document():
     cp1 = cc.paragraphs[0]
     cp1.alignment = WD_ALIGN_PARAGRAPH.CENTER
     cp1.paragraph_format.space_after = Pt(4)
-    cr1 = cp1.add_run("TRINITY LIVE STUDIO  ·  EDISI TRINITY ENTERTAINMENT AGENCY")
+    cr1 = cp1.add_run("TRINITY LIVE STUDIO  ·  EDISI TRINITY RISE AGENCY")
     cr1.font.name = FONT_PRIMARY
     cr1.font.size = Pt(10)
     cr1.font.bold = True

@@ -10,8 +10,8 @@ use iot_core::{
 use crate::bridge::UiCommand;
 use crate::state::{ActuatorSubTab, AppState, RelayEditorForm, RuleEditorForm};
 use crate::theme::{
-    danger_button, primary_button, subtle_button, surface_card, BRAND_CORAL, BRAND_CYAN, STATUS_OK,
-    TEXT_MUTED, TEXT_PRIMARY, TEXT_SECONDARY,
+    danger_button, paint_top_metallic_lip, primary_button, subtle_button, surface_card, BRAND_GOLD,
+    BRAND_ROSE, STATUS_OK, TEXT_MUTED, TEXT_PRIMARY, TEXT_SECONDARY,
 };
 
 pub fn show(ui: &mut egui::Ui, state: &mut AppState) {
@@ -130,14 +130,14 @@ fn show_outputs_split(ui: &mut egui::Ui, state: &mut AppState) {
                             for (idx, relay) in state.config.data().relays.iter().enumerate() {
                                 let selected = state.relay_form.editing_index == Some(idx);
                                 let stroke_col = if selected {
-                                    BRAND_CYAN
+                                    BRAND_GOLD
                                 } else {
                                     crate::theme::BORDER_SUBTLE
                                 };
-                                egui::Frame::new()
+                                let item_resp = egui::Frame::new()
                                     .fill(crate::theme::BG_ELEVATED)
                                     .stroke(egui::Stroke::new(1.0_f32, stroke_col))
-                                    .corner_radius(egui::CornerRadius::same(6))
+                                    .corner_radius(egui::CornerRadius::same(7))
                                     .inner_margin(egui::Margin::same(8))
                                     .show(ui, |ui| {
                                         ui.horizontal(|ui| {
@@ -145,7 +145,7 @@ fn show_outputs_split(ui: &mut egui::Ui, state: &mut AppState) {
                                                 RichText::new(format!("GPIO {}", relay.pin))
                                                     .monospace()
                                                     .strong()
-                                                    .color(BRAND_CYAN),
+                                                    .color(BRAND_GOLD),
                                             );
                                             ui.label(
                                                 RichText::new(&relay.name)
@@ -211,6 +211,7 @@ fn show_outputs_split(ui: &mut egui::Ui, state: &mut AppState) {
                                             );
                                         }
                                     });
+                                paint_top_metallic_lip(ui, item_resp.response.rect, 8.0_f32);
                                 ui.add_space(4.0);
                             }
                         });
@@ -466,14 +467,14 @@ fn show_rules_split(ui: &mut egui::Ui, state: &mut AppState) {
                             for (idx, tr) in state.config.data().trigger_rules.iter().enumerate() {
                                 let selected = state.rule_form.editing_index == Some(idx);
                                 let stroke_col = if selected {
-                                    BRAND_CORAL
+                                    BRAND_ROSE
                                 } else {
                                     crate::theme::BORDER_SUBTLE
                                 };
-                                egui::Frame::new()
+                                let rule_resp = egui::Frame::new()
                                     .fill(crate::theme::BG_ELEVATED)
                                     .stroke(egui::Stroke::new(1.0_f32, stroke_col))
-                                    .corner_radius(egui::CornerRadius::same(6))
+                                    .corner_radius(egui::CornerRadius::same(7))
                                     .inner_margin(egui::Margin::same(8))
                                     .show(ui, |ui| {
                                         ui.horizontal(|ui| {
@@ -481,7 +482,7 @@ fn show_rules_split(ui: &mut egui::Ui, state: &mut AppState) {
                                                 RichText::new(tr.event.as_str())
                                                     .monospace()
                                                     .strong()
-                                                    .color(BRAND_CORAL),
+                                                    .color(BRAND_ROSE),
                                             );
                                             ui.label(
                                                 RichText::new(&tr.name)
@@ -544,6 +545,7 @@ fn show_rules_split(ui: &mut egui::Ui, state: &mut AppState) {
                                             .color(TEXT_SECONDARY),
                                         );
                                     });
+                                paint_top_metallic_lip(ui, rule_resp.response.rect, 8.0_f32);
                                 ui.add_space(4.0);
                             }
                         });

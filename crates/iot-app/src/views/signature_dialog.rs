@@ -7,7 +7,7 @@ use iot_security::AuthenticodeStatus;
 use crate::bridge::UiCommand;
 use crate::state::AppState;
 use crate::theme::{
-    primary_button, subtle_button, BRAND_CYAN, STATUS_ERR, STATUS_OK, STATUS_WARN, TEXT_MUTED,
+    primary_button, subtle_button, BRAND_GOLD, STATUS_ERR, STATUS_OK, STATUS_WARN, TEXT_MUTED,
     TEXT_PRIMARY, TEXT_SECONDARY,
 };
 
@@ -24,7 +24,7 @@ pub fn show(ctx: &egui::Context, state: &mut AppState) {
         .show(ctx, |ui| {
             ui.horizontal(|ui| {
                 ui.label(
-                    RichText::new("Trinity Live Studio — Edisi Trinity Entertainment Agency")
+                    RichText::new("Trinity Live Studio — Edisi Trinity Rise Agency")
                         .strong()
                         .color(TEXT_PRIMARY),
                 );
@@ -36,7 +36,7 @@ pub fn show(ctx: &egui::Context, state: &mut AppState) {
             });
             ui.label(
                 RichText::new("Pemilik Hak Cipta Kode Inti: Muh. Qhiran. N (QHIRAN Studio)")
-                    .color(BRAND_CYAN)
+                    .color(BRAND_GOLD)
                     .size(11.5),
             );
             ui.separator();

@@ -8,18 +8,19 @@ use iot_esp32::ActiveTransport;
 use crate::bridge::{LogLevel, UiCommand};
 use crate::state::AppState;
 use crate::theme::{
-    danger_button, primary_button, subtle_button, surface_card, terminal_frame, BRAND_CORAL,
-    BRAND_CYAN, LOG_COMMENT, LOG_FOLLOW, LOG_GIFT, LOG_LIKE, LOG_SHARE, STATUS_ERR, STATUS_OK,
-    STATUS_WARN, TEXT_MUTED, TEXT_PRIMARY, TEXT_SECONDARY,
+    danger_button, paint_top_metallic_lip, primary_button, show_kpi_surface, subtle_button,
+    surface_card, terminal_frame, BRAND_GOLD, BRAND_GOLD_LIGHT, BRAND_ROSE, LOG_COMMENT,
+    LOG_FOLLOW, LOG_GIFT, LOG_LIKE, LOG_SHARE, STATUS_ERR, STATUS_OK, STATUS_WARN, TEXT_MUTED,
+    TEXT_PRIMARY, TEXT_SECONDARY,
 };
 
 pub fn show(ui: &mut egui::Ui, state: &mut AppState) {
     // 1. Bar Aksi Streamer Tunggal yang Rapi
-    surface_card().show(ui, |ui| {
+    let bar_resp = surface_card().show(ui, |ui| {
         ui.horizontal(|ui| {
             ui.label(
                 RichText::new("Akun TikTok LIVE:")
-                    .color(TEXT_SECONDARY)
+                    .color(BRAND_GOLD_LIGHT)
                     .strong(),
             );
             let input_w = (ui.available_width() - 330.0).max(160.0);
@@ -88,6 +89,7 @@ pub fn show(ui: &mut egui::Ui, state: &mut AppState) {
             }
         });
     });
+    paint_top_metallic_lip(ui, bar_resp.response.rect, 10.0_f32);
 
     ui.add_space(6.0);
 
@@ -118,7 +120,7 @@ pub fn show(ui: &mut egui::Ui, state: &mut AppState) {
         STATUS_OK
     };
     let live_color = if state.live_running {
-        BRAND_CORAL
+        BRAND_ROSE
     } else {
         TEXT_SECONDARY
     };
@@ -149,7 +151,7 @@ pub fn show(ui: &mut egui::Ui, state: &mut AppState) {
             &mut cols[2],
             "INTERAKSI MASUK",
             &total_events.to_string(),
-            BRAND_CYAN,
+            BRAND_GOLD,
             format!(
                 "Gift {} · Like {} · Chat {}",
                 state.total_gifts, state.total_likes, state.total_comments
@@ -201,11 +203,11 @@ pub fn show(ui: &mut egui::Ui, state: &mut AppState) {
 }
 
 fn kpi_card(ui: &mut egui::Ui, label: &str, value: &str, value_color: Color32, sub: String) {
-    surface_card().show(ui, |ui| {
-        ui.set_min_width(ui.available_width());
-        ui.label(RichText::new(label).size(10.5).color(TEXT_MUTED).strong());
+    show_kpi_surface(ui, value_color, |ui| {
         ui.add_space(2.0);
-        ui.label(RichText::new(value).size(15.5).color(value_color).strong());
+        ui.label(RichText::new(label).size(10.0).color(TEXT_MUTED).strong());
+        ui.add_space(2.0);
+        ui.label(RichText::new(value).size(16.0).color(value_color).strong());
         ui.label(RichText::new(sub).size(10.5).color(TEXT_SECONDARY));
     });
 }
@@ -509,6 +511,6 @@ const fn log_level_color(level: LogLevel) -> Color32 {
         LogLevel::Follow => LOG_FOLLOW,
         LogLevel::Share => LOG_SHARE,
         LogLevel::Comment => LOG_COMMENT,
-        LogLevel::Esp32 => BRAND_CYAN,
+        LogLevel::Esp32 => BRAND_GOLD,
     }
 }

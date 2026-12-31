@@ -15,7 +15,7 @@ use iot_core::{
 use crate::bridge::UiCommand;
 use crate::state::AppState;
 use crate::theme::{
-    primary_button, subtle_button, BRAND_CYAN, STATUS_ERR, STATUS_OK, STATUS_WARN, TEXT_MUTED,
+    primary_button, subtle_button, BRAND_GOLD, STATUS_ERR, STATUS_OK, STATUS_WARN, TEXT_MUTED,
     TEXT_PRIMARY, TEXT_SECONDARY,
 };
 
@@ -111,7 +111,7 @@ fn show_simulator_dialog(ctx: &egui::Context, state: &mut AppState) {
                 );
                 for m in &matches {
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new("•").color(BRAND_CYAN));
+                        ui.label(RichText::new("•").color(BRAND_GOLD));
                         ui.label(RichText::new(&m.rule_name).strong().color(TEXT_PRIMARY));
                         ui.label(
                             RichText::new(format!("-> {}", m.relay_names.join(", ")))
@@ -291,7 +291,7 @@ fn show_wiring_guide_dialog(ctx: &egui::Context, state: &mut AppState) {
                 ui.label(
                     RichText::new("Tips Anti-Gangguan Rig Banyak Solenoid Valve:")
                         .strong()
-                        .color(BRAND_CYAN),
+                        .color(BRAND_GOLD),
                 );
                 ui.label("• Gunakan mode USB Wired Direct (Wi-Fi OFF) dengan kabel USB data ≤ 2m ber-ferrite.");
                 ui.label("• Modul Relay 12V (M1: 22,21,18,19 & M2: 27,14,13,23): CABUT 5V ESP32 dari DC+, jumper WAJIB di H (Active-HIGH), dan hubungkan Common GND ke DC-.");

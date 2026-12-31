@@ -6,7 +6,7 @@ use eframe::egui::{self, RichText, ScrollArea};
 use crate::bridge::UiCommand;
 use crate::state::AppState;
 use crate::theme::{
-    primary_button, subtle_button, surface_card, BRAND_CYAN, STATUS_OK, STATUS_WARN, TEXT_MUTED,
+    primary_button, subtle_button, surface_card, BRAND_GOLD, STATUS_OK, STATUS_WARN, TEXT_MUTED,
     TEXT_PRIMARY, TEXT_SECONDARY,
 };
 
@@ -189,7 +189,7 @@ fn show_connector_updater_card(ui: &mut egui::Ui, state: &mut AppState) {
             let status_color = if state.update_status_is_error {
                 STATUS_WARN
             } else if state.update_checking || state.update_installing {
-                BRAND_CYAN
+                BRAND_GOLD
             } else {
                 STATUS_OK
             };
@@ -259,11 +259,11 @@ fn show_about_and_license_card(ui: &mut egui::Ui, state: &mut AppState) {
             .spacing([12.0, 5.0])
             .show(ui, |ui| {
                 ui.label(RichText::new("Edisi Klien").color(TEXT_MUTED));
-                ui.label(RichText::new("Trinity Entertainment Agency").strong());
+                ui.label(RichText::new("Trinity Rise Agency").strong());
                 ui.end_row();
 
                 ui.label(RichText::new("Pencipta & Hak Cipta").color(TEXT_MUTED));
-                ui.label(RichText::new("Muh. Qhiran. N (QHIRAN Studio)").color(BRAND_CYAN));
+                ui.label(RichText::new("Muh. Qhiran. N (QHIRAN Studio)").color(BRAND_GOLD));
                 ui.end_row();
 
                 ui.label(RichText::new("Hak Cipta Kode Inti").color(TEXT_MUTED));
